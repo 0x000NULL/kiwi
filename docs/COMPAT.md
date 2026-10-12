@@ -170,6 +170,10 @@ Kiwi uses a 15-bit maximal-length LFSR (x^15 + x^14 + 1), NF = 0 taken as 32. Li
 must name the sounds that use noise (channels 5 and 6 with R7 bit 7). Also open: the exact
 handling of F = 0 (taken as $1000) and of writes to R6 while a channel plays (ignored).
 
+**The listening pass (2026-10-12): "All of the audio files sounded good"**, the M4 exit. It covered
+the listening FLACs for Bonk's Adventure (with its noise hits, through the unverified LFSR),
+Blazing Lazers and SF2'CE's DDA voices. The LFSR stays unverified, judged acceptable by ear.
+
 ## Picture shape (M3)
 
 The game window shows the frame at its own size with each dot at its dot clock's pixel aspect: a
@@ -303,5 +307,5 @@ cards' checkpoints.
 | CSL/CSH while switching | 3 cycles | pcetech.txt 2.: unknown whether a speed change costs more |
 | TMA with several bits | the lowest selected MPR | pcetech.txt 2.: "values from several MPRs are combined ... I have not figured out exactly how" |
 | TSB/TRB N and V | from the operand (Hudson) | pcetech.txt says from the result ("CPU") |
-| Noise LFSR | 15-bit, taps 15/14 | no allowed source ("PSG") |
+| Noise LFSR | 15-bit, taps 15/14 | no allowed source ("PSG"); unverified, judged acceptable by ear (the listening pass, 2026-10-12) |
 | CD sense bit ($1000 bit 7) | 1 (no CD unit) while the backup RAM answers | the backup RAM is the CD unit's (pcetech.txt 8.), but games that check bit 7 would then look for a CD system; Neutopia does not check it |
