@@ -73,7 +73,9 @@ pub struct Bus {
     pub pad_port: u8,
     /// Buttons held (the [`pad`] bits).
     pub buttons: u16,
-    /// Port bit 6 (pcedocs pce_io "$1000(R)": 1 = US, 0 = Japan).
+    /// Port $1000 bit 6 reads 0 on a TurboGrafx-16 (US) and 1 on a PC Engine (Japan). The pcedocs
+    /// page says the opposite; the US exit cards decide it: Bonk's Adventure (USA) reads $1000,
+    /// ANDs #$40 and starts only when the result is zero (docs/COMPAT.md "Region").
     pub us_region: bool,
     pub fast: bool,
     /// The last byte on the CPU's internal data bus, which the timer, pad and interrupt registers'
@@ -127,7 +129,7 @@ impl Bus {
 
     /// The pad port's read value (pcedocs pce_io): bits 0-3 the selected nibble, active low
     /// (select high: Up, Right, Down, Left; low: I, II, Select, Run), all low while the clear line
-    /// is high; bits 4-5 high; bit 6 the region; bit 7 high (no CD-ROM unit).
+    /// is high; bits 4-5 high; bit 6 the region (0 US, 1 Japan); bit 7 high (no CD-ROM unit).
     fn pad_read(&self) -> u8 {
         let b = self.buttons;
         let held = if self.pad_port & 2 != 0 {
@@ -139,7 +141,7 @@ impl Bus {
             b as u8 & 0x0F
         };
         let nibble = !held & 0x0F;
-        0x80 | if self.us_region { 0x40 } else { 0 } | 0x30 | nibble
+        0x80 | if self.us_region { 0 } else { 0x40 } | 0x30 | nibble
     }
 
     fn io_read(&mut self, addr: u32) -> u8 {

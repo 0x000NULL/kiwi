@@ -65,8 +65,16 @@ Decisions where Hudson's manuals are silent, to be checked against test ROMs (M1
 | Size | Layout |
 |---|---|
 | power of two (8 KB to 1 MB) | mirrored across banks $00-$7F |
-| 384 KB, 768 KB | modulo for now; the documented layouts are M5 |
+| 384 KB, 768 KB | two parts: the first two thirds at $00-$3F, the last third at $40-$7F, each mirrored in its half. Evidence: Neutopia (384 KB) maps banks $4C/$4D; under plain mirroring its picture is garbage, under this layout it boots |
 | 2.5 MB (Street Fighter II' CE) | its mapper is M5 |
+
+## Region
+
+Port $1000 bit 6 reads 0 on a TurboGrafx-16 and 1 on a PC Engine. The pcedocs page
+(`pce_io.html`) says the opposite; the exit cards decide it: Bonk's Adventure (USA) begins `LDA
+$1000; AND #$40; BEQ` to its normal start and otherwise maps bank $90 and jumps there (a lockout).
+The region follows the file name ("(USA)", "(Japan)"), else US for a raw TurboGrafx dump, else
+Japan; `kiwi-test --region us|jp` overrides it.
 
 ## Video timing (M0 placeholders)
 

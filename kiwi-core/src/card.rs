@@ -98,13 +98,18 @@ impl Card {
     }
 
     /// The bank-to-offset table. A card whose size is a power of two mirrors across $00-$7F.
-    /// Other sizes (the 384 KB and 768 KB cards) wrap by modulo for now; their documented
-    /// layouts are M5 (docs/COMPAT.md "Cards").
+    /// A card of three times a power of two (384 KB, 768 KB) is two parts: its first two thirds
+    /// answer at $00-$3F and its last third at $40-$7F, each mirrored in its half. The exit cards
+    /// show it: Neutopia (384 KB) maps banks $4C/$4D for data in its last 128 KB (docs/COMPAT.md
+    /// "Cards"). Any other size wraps by modulo.
     fn layout(len: usize) -> [u32; CARD_BANKS] {
         let banks = len / BANK;
         let mut map = [0u32; CARD_BANKS];
+        let third = banks / 3;
+        let split = banks % 3 == 0 && third.is_power_of_two() && banks <= CARD_BANKS;
         for (b, m) in map.iter_mut().enumerate() {
-            *m = ((b % banks) * BANK) as u32;
+            let rom_bank = if split { if b < 0x40 { b % (2 * third) } else { 2 * third + (b - 0x40) % third } } else { b % banks };
+            *m = (rom_bank * BANK) as u32;
         }
         map
     }
@@ -162,6 +167,23 @@ mod tests {
         let c = Card::load(&rev).unwrap();
         assert!(c.info.bit_reversed);
         assert_eq!(c.rom, plain);
+    }
+
+    #[test]
+    fn three_part_cards_split_at_40() {
+        // 384 KB: $00-$3F the first 256 KB (mirrored once), $40-$7F the last 128 KB (mirrored 3x).
+        let c = Card::load(&image(48)).unwrap();
+        assert_eq!(c.read(0x1F << 13), 31);
+        assert_eq!(c.read(0x20 << 13), 0);
+        assert_eq!(c.read(0x40 << 13), 32);
+        assert_eq!(c.read(0x4F << 13), 47);
+        assert_eq!(c.read(0x50 << 13), 32);
+        assert_eq!(c.read(0x7F << 13), 47);
+        // 768 KB: $00-$3F the first 512 KB, $40-$7F the last 256 KB (mirrored once).
+        let c = Card::load(&image(96)).unwrap();
+        assert_eq!(c.read(0x3F << 13), 63);
+        assert_eq!(c.read(0x40 << 13), 64);
+        assert_eq!(c.read(0x60 << 13), 64);
     }
 
     #[test]
