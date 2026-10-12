@@ -4,11 +4,12 @@
 //! (read), 2 and 3 the low and high byte of the selected register. VRAM is 32K words (the PC
 //! Engine's 64 KB).
 //!
-//! M0 scope: the register file, VRAM access through MAWR/MARR/VWR/VRR with the CR increment,
-//! the status register and its interrupt line, the vertical timing from VPR/VDW/VCR with the
-//! raster counter (64 on the first display line, H7-7) and the VBlank interrupt, VRAM-SATB DMA,
-//! and the background drawn line by line. Sprites, VRAM-VRAM DMA timing and the horizontal
-//! timing are M2.
+//! The register file, VRAM access through MAWR/MARR/VWR/VRR with the CR increment, the status
+//! register and its interrupt line, the vertical timing from VPR/VDW with the raster counter (64
+//! on the first display line, H7-7), VBlank, VRAM-SATB and VRAM-VRAM DMA, and each display line
+//! drawn at its start: the background, the sprites, the display window placed by HSR/HDR in the
+//! picture the bus asks for. The VDC's own horizontal timing (when in the line the interrupts
+//! fire, the sprite fetch limits of H7-19's table) is M7.
 
 #[cfg(feature = "savestate")]
 use serde::{Deserialize, Serialize};
@@ -73,6 +74,16 @@ pub struct Vdc {
     /// The frame's display window: the first display line and the line after the last.
     disp_start: u32,
     disp_end: u32,
+    /// A VRAM-VRAM transfer waits for VBlank.
+    dma_pending: bool,
+    /// Between the end of the display and the end of the frame.
+    pub in_vblank: bool,
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    line_buf: Vec<u16>,
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    sprite_buf: Vec<u16>,
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    sprite0_buf: Vec<bool>,
 }
 
 impl Default for Vdc {
@@ -106,6 +117,11 @@ impl Default for Vdc {
             bg_y: 0,
             disp_start: 0,
             disp_end: 0,
+            dma_pending: false,
+            in_vblank: false,
+            line_buf: vec![0; MAX_DISPLAY],
+            sprite_buf: vec![0; MAX_DISPLAY],
+            sprite0_buf: vec![false; MAX_DISPLAY],
         }
     }
 }
@@ -211,7 +227,10 @@ impl Vdc {
             0x12 => {
                 set(&mut self.lenr, high, v);
                 if high {
-                    self.vram_dma();
+                    self.dma_pending = true;
+                    if self.in_vblank || self.cr & (CR_BB | CR_SB) == 0 {
+                        self.vram_dma();
+                    }
                 }
             }
             0x13 => {
@@ -225,8 +244,10 @@ impl Vdc {
     }
 
     /// VRAM-VRAM block transfer (H7-11, H7-12): LENR + 1 words, DCR bits 2-3 choosing the
-    /// directions. Done at once for now (its VBlank-only timing is M2); DV and its interrupt
-    /// (DCR bit 1) at the end.
+    /// directions; DV and its interrupt (DCR bit 1) at the end. The manual: the transfer "can be
+    /// performed during a vertical blanking period or in the burst mode", so a write to LENR's
+    /// high byte during display waits for the next VBlank; in VBlank or burst mode it runs at
+    /// once. Its duration within VBlank is M7.
     fn vram_dma(&mut self) {
         let n = self.lenr as u32 + 1;
         let (ds, dd): (u16, u16) = (if self.dcr & 4 != 0 { 0xFFFF } else { 1 }, if self.dcr & 8 != 0 { 0xFFFF } else { 1 });
@@ -237,6 +258,7 @@ impl Vdc {
             self.desr = self.desr.wrapping_add(dd);
         }
         self.lenr = 0xFFFF;
+        self.dma_pending = false;
         if self.dcr & 2 != 0 {
             self.status |= SR_DV;
         }
@@ -249,6 +271,7 @@ impl Vdc {
         let vds = (self.vpr >> 8) as u32;
         self.disp_start = vsw + 1 + vds + 2;
         self.disp_end = self.disp_start + (self.vdw & 0x1FF) as u32 + 1;
+        self.in_vblank = false;
     }
 
     /// The display window of this frame, in frame lines.
@@ -256,10 +279,23 @@ impl Vdc {
         (self.disp_start, self.disp_end)
     }
 
-    /// Runs the start of frame line `line`: the raster counter and its interrupt, the VBlank
-    /// interrupt and SATB transfer, and the background of a display line into `out` (9-bit
-    /// colour-table indices, `width` of them). Returns true when the line was a display line.
-    pub fn line(&mut self, line: u32, out: &mut [u16]) -> bool {
+    /// The dot, counted from the start of horizontal sync, where the display begins: HSW + 1
+    /// sync characters and HDS + 1 back porch characters of 8 dots (H7-9).
+    pub fn display_start_dot(&self) -> u32 {
+        ((self.hsr & 0x1F) as u32 + 1 + (self.hsr >> 8 & 0x7F) as u32 + 1) * 8
+    }
+
+    /// The display width in dots: HDW + 1 characters (H7-10).
+    pub fn display_width(&self) -> u32 {
+        ((self.hdr & 0x7F) as u32 + 1) * 8
+    }
+
+    /// Runs the start of frame line `line`: the raster counter and its interrupt, VBlank (its
+    /// interrupt, the SATB transfer, a waiting VRAM-VRAM transfer), and for a display line the
+    /// picture. `out` is the picture's row: `out.len()` pixels starting `pic_dot` dots after
+    /// horizontal sync, as 9-bit colour-table indices; dots outside the display get the border
+    /// ($100, H7-18). Returns true when the line was a display line.
+    pub fn line(&mut self, line: u32, out: &mut [u16], pic_dot: u32) -> bool {
         if line == self.disp_start {
             self.raster = 64;
             self.bg_y = self.byr;
@@ -271,6 +307,7 @@ impl Vdc {
             self.status |= SR_RR;
         }
         if line == self.disp_end {
+            self.in_vblank = true;
             if self.cr & CR_VC != 0 {
                 self.status |= SR_VD;
             }
@@ -283,11 +320,31 @@ impl Vdc {
                     self.status |= SR_DS;
                 }
             }
+            if self.dma_pending {
+                self.vram_dma();
+            }
         }
         if line < self.disp_start || line >= self.disp_end {
             return false;
         }
-        self.draw_background(out);
+        let width = (self.display_width() as usize).min(MAX_DISPLAY);
+        let mut buf = std::mem::take(&mut self.line_buf);
+        buf.resize(MAX_DISPLAY, 0);
+        if self.cr & (CR_BB | CR_SB) == 0 {
+            // Burst mode (H7-6): SPBG high, VD7-VD0 low: colour $100 across the display.
+            buf[..width].fill(0x100);
+        } else {
+            self.draw_background(&mut buf[..width]);
+            if self.cr & CR_SB != 0 {
+                self.draw_sprites(&mut buf[..width]);
+            }
+        }
+        let start = self.display_start_dot();
+        for (x, px) in out.iter_mut().enumerate() {
+            let dot = pic_dot + x as u32;
+            *px = if dot >= start && dot < start + width as u32 { buf[(dot - start) as usize] } else { 0x100 };
+        }
+        self.line_buf = buf;
         true
     }
 
@@ -302,11 +359,10 @@ impl Vdc {
         (w, h)
     }
 
-    fn draw_background(&mut self, out: &mut [u16]) {
-        let width = (((self.hdr & 0x7F) as usize + 1) * 8).min(out.len());
-        out[..width].fill(0);
-        // Past the display width the VCE shows the border: colour $100 (the Tech Notes, p. 1).
-        out[width..].fill(0x100);
+    /// The background into `out` (H7-14 to H7-18): colour-table indices CG COLOR * 16 + the
+    /// pattern colour, 0 where the pattern colour is 0. With BB clear, all 0.
+    fn draw_background(&self, out: &mut [u16]) {
+        out.fill(0);
         if self.cr & CR_BB == 0 {
             return;
         }
@@ -314,21 +370,122 @@ impl Vdc {
         let vy = self.bg_y & (sh * 8 - 1);
         let row = (vy >> 3) * sw;
         let fine_y = vy & 7;
-        for (x, px) in out[..width].iter_mut().enumerate() {
-            let vx = self.bxr.wrapping_add(x as u16) & (sw * 8 - 1);
+        let mut x = 0usize;
+        let mut vx = self.bxr & (sw * 8 - 1);
+        while x < out.len() {
             let bat = self.vram_read(row + (vx >> 3));
-            let tile = bat & 0x0FFF;
-            let addr = (tile << 4) + fine_y;
+            let pal = (bat >> 12) << 4;
+            let addr = ((bat & 0x0FFF) << 4) + fine_y;
             let p01 = self.vram_read(addr);
             let p23 = self.vram_read(addr + 8);
-            let bit = 7 - (vx & 7);
-            let c = (p01 >> bit & 1) | (p01 >> (bit + 8) & 1) << 1 | (p23 >> bit & 1) << 2 | (p23 >> (bit + 8) & 1) << 3;
-            if c != 0 {
-                *px = (bat >> 12) << 4 | c;
+            // The rest of this character, from its column (vx & 7).
+            for bit in (0..8 - (vx & 7)).rev() {
+                if x >= out.len() {
+                    break;
+                }
+                let c = (p01 >> bit & 1) | (p01 >> (bit + 8) & 1) << 1 | (p23 >> bit & 1) << 2 | (p23 >> (bit + 8) & 1) << 3;
+                if c != 0 {
+                    out[x] = pal | c;
+                }
+                x += 1;
             }
+            vx = (vx | 7).wrapping_add(1) & (sw * 8 - 1);
         }
     }
+
+    /// The sprites on this line over `out` (H7-19 to H7-24). Raster line r shows sprite rows
+    /// r - Y (Y counts from 64 at the first display line, X from 32 at the first display dot).
+    /// The first 16 cells found in SATB order are shown (a 32-wide sprite is two); a 17th sets OR
+    /// (H7-4, H7-19). A lower SATB index is in front. SPBG (attribute bit 7) set puts a sprite in
+    /// front of the background. Sprite 0 over another sprite's opaque dot sets CR.
+    fn draw_sprites(&mut self, out: &mut [u16]) {
+        let r = self.raster as i32;
+        // The sprite pixels of this line, the front sprite's: 0 = none; bit 9 = SPBG.
+        let mut line = std::mem::take(&mut self.sprite_buf);
+        line.clear();
+        line.resize(out.len(), 0);
+        let mut zero = std::mem::take(&mut self.sprite0_buf);
+        zero.clear();
+        zero.resize(out.len(), false);
+        let mut cells = 0;
+        let mut collided = false;
+        for i in 0..64 {
+            let y = (self.satb[i * 4] & 0x3FF) as i32;
+            let attr = self.satb[i * 4 + 3];
+            let height = match attr >> 12 & 3 {
+                0 => 16,
+                1 | 2 => 32,
+                _ => 64,
+            };
+            let row = r - y;
+            if row < 0 || row >= height {
+                continue;
+            }
+            let wide = attr & 0x100 != 0;
+            let n = if wide { 2 } else { 1 };
+            if cells + n > 16 {
+                if self.cr & CR_OC != 0 {
+                    self.status |= SR_OR;
+                }
+                break;
+            }
+            cells += n;
+            let x0 = (self.satb[i * 4 + 1] & 0x3FF) as i32 - 32;
+            let row = if attr & 0x8000 != 0 { height - 1 - row } else { row };
+            let mut index = self.satb[i * 4 + 2] >> 1 & 0x3FF;
+            if wide {
+                index &= !1;
+            }
+            index &= match height {
+                32 => !2,
+                64 => !6,
+                _ => !0,
+            };
+            index |= ((row >> 4) as u16) << 1;
+            let flip_x = attr & 0x800 != 0;
+            let pal = 0x100 | (attr & 0x0F) << 4;
+            let front = attr & 0x80 != 0;
+            for col in 0..n {
+                let cell = index | if flip_x { (n - 1 - col) as u16 } else { col as u16 };
+                let addr = (cell << 6) + (row & 15) as u16;
+                let p = [self.vram_read(addr), self.vram_read(addr + 16), self.vram_read(addr + 32), self.vram_read(addr + 48)];
+                for px in 0..16 {
+                    let sx = x0 + col * 16 + px;
+                    if sx < 0 || sx >= out.len() as i32 {
+                        continue;
+                    }
+                    let bit = if flip_x { px } else { 15 - px };
+                    let c = (p[0] >> bit & 1) | (p[1] >> bit & 1) << 1 | (p[2] >> bit & 1) << 2 | (p[3] >> bit & 1) << 3;
+                    if c == 0 {
+                        continue;
+                    }
+                    let sx = sx as usize;
+                    if i == 0 {
+                        zero[sx] = true;
+                    } else if zero[sx] {
+                        collided = true;
+                    }
+                    if line[sx] == 0 {
+                        line[sx] = pal | c | if front { 0x200 } else { 0 };
+                    }
+                }
+            }
+        }
+        if collided && self.cr & CR_CC != 0 {
+            self.status |= SR_CR;
+        }
+        for (o, &s) in out.iter_mut().zip(line.iter()) {
+            if s != 0 && (s & 0x200 != 0 || *o & 0x0F == 0) {
+                *o = s & 0x1FF;
+            }
+        }
+        self.sprite_buf = line;
+        self.sprite0_buf = zero;
+    }
 }
+
+/// The widest display the VDC can be set to: HDW = 127, 128 characters.
+pub const MAX_DISPLAY: usize = 1024;
 
 #[cfg(test)]
 mod tests {
@@ -365,10 +522,10 @@ mod tests {
         assert_eq!(v.display_lines(), (20, 260));
         let mut buf = [0u16; 512];
         for line in 0..260 {
-            v.line(line, &mut buf);
+            v.line(line, &mut buf, 0);
             assert!(!v.irq());
         }
-        v.line(260, &mut buf);
+        v.line(260, &mut buf, 0);
         assert!(v.irq());
         assert_eq!(v.read(0) & SR_VD, SR_VD);
         assert!(!v.irq());
@@ -384,10 +541,10 @@ mod tests {
         v.start_frame();
         let mut buf = [0u16; 512];
         for line in 0..=29 {
-            v.line(line, &mut buf);
+            v.line(line, &mut buf, 0);
         }
         assert!(!v.irq());
-        v.line(30, &mut buf);
+        v.line(30, &mut buf, 0);
         assert!(v.irq());
     }
 }

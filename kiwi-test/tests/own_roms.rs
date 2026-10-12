@@ -94,3 +94,19 @@ fn timer_rom_passes() {
     assert!(r.ok(), "{r:?}");
     assert_eq!(r.passed, 8);
 }
+
+/// M2: vdc_sprites.pce, five checks of the sprite status bits (H7-4, H7-19).
+#[test]
+fn vdc_sprites_rom_passes() {
+    let (_, r) = run(&rom("vdc_sprites"), 30);
+    assert!(r.ok(), "{r:?}");
+    assert_eq!(r.passed, 5);
+}
+
+/// M2: vdc_bg.pce, seven checks of VRAM access, DMA and the raster interrupt (H7-4 to H7-12).
+#[test]
+fn vdc_bg_rom_passes() {
+    let (_, r) = run(&rom("vdc_bg"), 30);
+    assert!(r.ok(), "{r:?}");
+    assert_eq!(r.passed, 7);
+}

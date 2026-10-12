@@ -22,6 +22,8 @@ screen. The commercial cards run but show nothing yet: sprites and the rest of t
 | exit titles load (sha1, size, reset vector) | `kiwi-test/tests/compat.rs` (`KIWI_ROMS`) | pass |
 | 65C02 SingleStepTests, the shared subset (209 opcodes) | `kiwi-test/tests/singlestep.rs` (1000 per opcode; `KIWI_SST_FULL=1`: all 2,089,975) | pass |
 | every Hudson instruction and behaviour, hand-derived from the manuals | `kiwi-test/tests/hudson.rs` (19 tests, every opcode's cycle count) | pass |
+| `vdc_sprites.pce`: sizes, flips, cells, priority, the 16-cell line limit and OR, collision CR, SATB DMA DS (5 checks + screen golden) | `own_roms.rs`, `golden.rs` | pass (5/5); golden awaiting review |
+| `vdc_bg.pce`: VRAM read back, MAWR/MARR increments, VRAM DMA waiting for VBlank, DV, one RCR interrupt per frame (7 checks); the 64 x 64 map, scroll, RCR split, border (golden) | `own_roms.rs`, `golden.rs` | pass (7/7); golden awaiting review |
 | `timer.pce`: the timer's period at both speeds, reload, TIQ and its acknowledge, stop, the interrupt via $FFFA (8 checks, expected values from HB-14, HB-20 to HB-22) | `own_roms.rs` | pass (8/8; check 8 measured 501 polls for 499 derived) |
 
 ## 65C02 SingleStepTests
@@ -76,17 +78,39 @@ $1000; AND #$40; BEQ` to its normal start and otherwise maps bank $90 and jumps 
 The region follows the file name ("(USA)", "(Japan)"), else US for a raw TurboGrafx dump, else
 Japan; `kiwi-test --region us|jp` overrides it.
 
-## Video timing (M0 placeholders)
+## Video (M2)
 
 - A line is 1365 master clocks; a frame 262 lines (263 with VCE CR bit 2).
 - Each frame starts with the VDC's vertical sync: VSW + 1 sync lines, VDS + 2 back porch lines,
-  VDW + 1 display lines (H7-10). The picture is the display lines, as drawn (no overscan crop
-  yet); its width is the dot clock's 256 / 341 / 512, the VDC's HDW + 1 characters from the left
-  edge and the border colour ($100) after them. The horizontal position (HSW, HDS, HDE) is M2.
+  VDW + 1 display lines (H7-10). The picture's height is the display lines.
+- **The horizontal window is Kiwi's model, not a documented figure** (pcetech.txt, which may give
+  it, is not in hand): the picture is the dot clock's 256 / 341 / 512 dots starting 192 master
+  clocks after horizontal sync (dot 48, 64 or 96). The VDC's display starts (HSW + 1 + HDS + 1) x 8
+  dots after sync and is (HDW + 1) x 8 dots wide (H7-9, H7-10); dots of the picture outside it
+  show the border ($100, H7-18). With this, the standard 256-dot setting (HSW 2, HDS 2) fills the
+  picture exactly and R-Type's 320-dot display (7.16 MHz, HSW 3, HDS 5) sits 16 dots in.
 - The raster counter is 64 on the first display line (H7-7); the RCR and VBlank interrupts are
   raised at the start of the line, before it is drawn, so a handler's writes show from the next
-  line.
+  line (BYR's rule, H7-7, falls out of it). When in the line they fire is M7.
+- Sprites (H7-19 to H7-24): Y from 64, X from 32; 16 x 16 cells, CGX for 32 wide, CGY 0/1/3 for
+  16/32/64 high (CGY 2, "not used" in H7-23, is taken as 32); flips; SATB order is priority;
+  the first 16 cells on a line show (a 32-wide sprite is two) and a 17th raises OR; sprite 0 over
+  another sprite's opaque dot raises CR; SPBG puts a sprite in front of the background. The fetch
+  limits of H7-19's table (fewer sprites with short horizontal blanking) and the 2-dot 4-colour
+  modes are M7.
+- VRAM-VRAM DMA waits for VBlank when started during display (H7-12) and then completes at once;
+  SATB DMA at VBlank, auto-repeat with DCR bit 4. Their durations are M7.
+- Burst mode (BB = SB = 0): the display shows colour $100 (H7-6).
 - The 3-bit colour levels are a linear ramp (n * 255 / 7).
+
+## Timer ROM tolerance
+
+timer.pce check 8 (ten interrupts at reload 0) accepts 480-519 polls around the 499 derived from
+the cycle counts of the poll loop and the handler; Kiwi measures 501. The two polls are the
+instructions around the loop that the derivation leaves out: the timer's start falls within the
+`STA $0C01` that starts it, the loop's first pass begins after `CLI`, and the last interrupt lands
+partway through a pass. Exactness here needs bus-cycle timing (where in an instruction its write
+happens), which is M7; the check will be made exact then.
 
 ## Titles
 

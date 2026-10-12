@@ -1,8 +1,19 @@
-# Test-ROM screen goldens: xxh3 frame hashes (kiwi_test::frame_hash) after N frames. A golden is
-# pinned only after the PNG has been reviewed on a contact sheet; the reviewed PNGs
-# live in tests/golden/.
-#
-# [[golden]]
-# rom = "hello"          # tests/roms/bin/hello.pce, or a path under KIWI_TESTS_DIR
-# frames = 60
-# hash = "0123456789abcdef"
+# Test-ROM screen goldens: xxh3 frame hashes (kiwi_test::frame_hash) of Kiwi's own ROMs
+# (tests/roms/bin) after N frames. A golden is pinned only after review of the
+# PNG on a contact sheet; until then it has `pending` and is recorded, not compared
+# (KIWI_GOLDEN_RECORD=<dir> writes the PNGs). The reviewed PNGs live in tests/golden/.
+
+[[golden]]
+rom = "hello"
+frames = 60
+pending = "M2: awaiting review"
+
+[[golden]]
+rom = "vdc_sprites"
+frames = 30
+pending = "M2: awaiting review"
+
+[[golden]]
+rom = "vdc_bg"
+frames = 30
+pending = "M2: awaiting review"

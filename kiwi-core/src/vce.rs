@@ -67,6 +67,15 @@ impl Vce {
         }
     }
 
+    /// The first dot of the picture, counted from the start of horizontal sync: 192 master clocks
+    /// in at every dot clock (48, 64 or 96 dots). Kiwi's model, not a documented figure: the
+    /// standard settings (HSW 2, HDS 2 at 5.37 MHz, a 256-dot display from dot 48; R-Type's HSW 3,
+    /// HDS 5 at 7.16 MHz, 320 dots from dot 80) are then centred in the 1024-clock picture
+    /// (docs/COMPAT.md "Video timing").
+    pub fn picture_start_dot(&self) -> u32 {
+        192 / self.divider()
+    }
+
     pub fn lines_per_frame(&self) -> u32 {
         if self.cr & 4 != 0 { 263 } else { 262 }
     }

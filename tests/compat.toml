@@ -1,7 +1,8 @@
 # Commercial checkpoints: the exit titles in KIWI_ROMS (read only; sha1s from its MANIFEST).
-# M0 pins what loads: the size, the reset vector, and that the dump is not bit-reversed.
-# Frame checkpoints (xxh3 after scripted input; the PNGs are never committed) are added from M2,
-# each only after its contact sheet has been reviewed.
+# Each title pins what loads (the size, the reset vector, a plain dump) and its frame checkpoints:
+# [[title.shot]] frame = N, hash = xxh3 after an optional input script (tests/inputs). The PNGs
+# are never committed; a checkpoint is pinned only after it has been reviewed (until
+# then `pending`).
 
 [[title]]
 name = "bonk"
@@ -10,6 +11,10 @@ sha1 = "403c4fbdb617cea5b8cd0c8d06ae988f6aef93bd"
 size = 393216
 reset = 0xE000
 
+[[title.shot]]
+frame = 600
+pending = "M2: awaiting review"
+
 [[title]]
 name = "blazing-lazers"
 file = "Blazing Lazers (USA).pce"
@@ -17,12 +22,20 @@ sha1 = "13712aaee596ad96ab743d5e82ed96895089afeb"
 size = 393216
 reset = 0xE000
 
+[[title.shot]]
+frame = 1000
+pending = "M2: awaiting review"
+
 [[title]]
 name = "r-type"
 file = "R-Type (USA).pce"
 sha1 = "7e3d4dc9e8d880ac8d813fa69af0c6804b75cd9a"
 size = 524288
 reset = 0xE02A
+
+[[title.shot]]
+frame = 450
+pending = "M2: awaiting review"
 
 [[title]]
 name = "sf2ce"

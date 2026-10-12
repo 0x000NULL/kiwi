@@ -1,6 +1,12 @@
 //! The exit titles (tests/compat.toml) from `KIWI_ROMS`: each file's sha1 against the folder's
-//! MANIFEST and the pin, then what the loader finds. Skips when `KIWI_ROMS` is unset (the cards
-//! are your own; never required). `KIWI_COMPAT_ONLY=name` runs one title.
+//! MANIFEST and the pin, what the loader finds, then the frame checkpoints: after an optional
+//! input script (tests/inputs/*.toml), the picture's xxh3 at each `[[title.shot]]` frame. Skips
+//! when `KIWI_ROMS` is unset (the cards are your own; never required). `KIWI_COMPAT_ONLY=name`
+//! runs one title.
+//!
+//! A checkpoint is pinned only after its PNG has been reviewed; until then it has
+//! `pending` and is recorded, not compared. `KIWI_COMPAT_RECORD=<dir>` writes every shot's PNG
+//! there (never beside the cards) and prints the hashes.
 
 use serde::Deserialize;
 
@@ -16,6 +22,18 @@ struct Title {
     sha1: String,
     size: usize,
     reset: u16,
+    /// An input script under tests/inputs.
+    input: Option<String>,
+    #[serde(default)]
+    shot: Vec<Shot>,
+}
+
+#[derive(Deserialize)]
+struct Shot {
+    frame: u32,
+    #[serde(default)]
+    hash: String,
+    pending: Option<String>,
 }
 
 fn compat() -> Compat {
@@ -24,13 +42,15 @@ fn compat() -> Compat {
 }
 
 #[test]
-fn exit_titles_load() {
+fn exit_titles() {
     let Some(dir) = kiwi_test::roms_dir() else {
         eprintln!("KIWI_ROMS unset: skipped");
         return;
     };
     let manifest = std::fs::read_to_string(dir.join("MANIFEST")).expect("KIWI_ROMS/MANIFEST");
     let only = std::env::var("KIWI_COMPAT_ONLY").ok();
+    let record = std::env::var_os("KIWI_COMPAT_RECORD").map(std::path::PathBuf::from);
+    let mut bad = Vec::new();
     for t in compat().title {
         if only.as_deref().is_some_and(|o| o != t.name) {
             continue;
@@ -50,7 +70,27 @@ fn exit_titles_load() {
         assert_eq!(card.rom.len(), t.size, "{}: size", t.name);
         assert_eq!(card.reset_vector(), t.reset, "{}: reset vector", t.name);
         assert!(!card.info.bit_reversed && !card.info.header, "{}: {:?}", t.name, card.info);
-        pce.run_frame();
-        eprintln!("{}: loads, reset {:04x}", t.name, t.reset);
+        let script = match &t.input {
+            Some(f) => kiwi_test::InputScript::load(&kiwi_test::workspace().join("tests/inputs").join(f)).unwrap(),
+            None => kiwi_test::InputScript::default(),
+        };
+        let last = t.shot.iter().map(|s| s.frame).max().unwrap_or(1);
+        kiwi_test::run_with_input(&mut pce, &script, last, |f, p| {
+            for s in t.shot.iter().filter(|s| s.frame == f) {
+                let hash = format!("{:016x}", kiwi_test::frame_hash(p));
+                if let Some(dir) = &record {
+                    std::fs::create_dir_all(dir).unwrap();
+                    kiwi_test::write_png(p, &dir.join(format!("{}-{f}.png", t.name))).unwrap();
+                    eprintln!("{} @{f}: {hash}", t.name);
+                } else if s.pending.is_some() {
+                    eprintln!("{} @{f}: pending ({hash})", t.name);
+                } else if hash != s.hash {
+                    bad.push(format!("{} @{f}: {hash}, pinned {}", t.name, s.hash));
+                }
+            }
+        })
+        .unwrap();
+        eprintln!("{}: loads, reset {:04x}, {} shots", t.name, t.reset, t.shot.len());
     }
+    assert!(bad.is_empty(), "checkpoints differ:\n{}", bad.join("\n"));
 }

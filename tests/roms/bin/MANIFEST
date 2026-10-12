@@ -1,6 +1,12 @@
-b1d847f9e92a2a71ae8b8f9c5b33232835fcf0f8  common/font.inc
+1c258796d707187392aed14817f069c5f028c67f  common/font.inc
 e3430e462bf7617acab6133df8f0676181fe3866  common/kiwi.inc
+35d880c3bb849fbf6cee940aa1619e0a46ce2bff  common/lib.s
+19a7d32b58ccf149f91c6eca1cace037cf8f9112  common/vdc-data.inc
 7cee3a367ec8514c3fec840205e61c4bcf726e15  hello/hello.s
 2e5a40980529606b86561655c0c1d574f9f9bf09  timer/timer.s
-06430b1865fa54b381751e8a6d785eb34768ea7d  bin/hello.pce
+5a8889f4f09d4ff13c6674994cedae3624f9902e  vdc_bg/vdc_bg.s
+406c930a12e60a249cf410423d0771bea72114b6  vdc_sprites/vdc_sprites.s
+c4ffa1370fe4ce2e89cc08a6847f8234c904d830  bin/hello.pce
 d041a0c28769bae288adc6c1f466836c52b600c2  bin/timer.pce
+fa7b0a1df40a0861e9c555856438c29eeb2354e9  bin/vdc_bg.pce
+74797190f9864d0de5e7b1573a839c527edd1dd5  bin/vdc_sprites.pce

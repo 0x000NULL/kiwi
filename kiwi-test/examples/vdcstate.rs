@@ -5,7 +5,7 @@ fn main() {
     let n: u32 = a.get(2).map(|s| s.parse().unwrap()).unwrap_or(300);
     for f in 0..n {
         pce.run_frame();
-        if f % 60 == 0 || f + 1 == n {
+        if f < 8 || f % 60 == 0 || f + 1 == n {
             let v = &pce.bus.vdc;
             println!(
                 "f{f} pc={:04x} mpr={:02x?} p={:02x} cr={:04x} mwr={:04x} hsr={:04x} hdr={:04x} vpr={:04x} vdw={:04x} vcr={:04x} bxr={} byr={} vce_cr={:02x} lines={} irqd={:x} st={:02x}",

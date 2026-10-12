@@ -236,8 +236,9 @@ impl Bus {
             self.vdc.start_frame();
         }
         let row = self.lines_drawn as usize;
-        let out = &mut self.frame[row * MAX_WIDTH..(row + 1) * MAX_WIDTH];
-        if self.vdc.line(self.line, out) && row + 1 < MAX_LINES {
+        let width = self.vce.width() as usize;
+        let out = &mut self.frame[row * MAX_WIDTH..row * MAX_WIDTH + width];
+        if self.vdc.line(self.line, out, self.vce.picture_start_dot()) && row + 1 < MAX_LINES {
             self.lines_drawn += 1;
         }
     }
