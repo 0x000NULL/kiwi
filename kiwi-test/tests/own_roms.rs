@@ -83,3 +83,14 @@ fn own_roms_are_current() {
     let got: Vec<&str> = manifest.lines().collect();
     assert_eq!(got, want, "tests/roms/bin is stale: rebuild with `pwsh -File scripts/build-test-roms.ps1` and commit bin/");
 }
+
+/// M1 exit: timer.pce's eight checks of the timer against HB-14 and HB-20 to HB-22 (the period at
+/// both speeds, the reload, TIQ and its acknowledge, stop, the interrupt through $FFFA).
+#[test]
+fn timer_rom_passes() {
+    let (pce, r) = run(&rom("timer"), 30);
+    let polls = u16::from_le_bytes([pce.ram()[0x20], pce.ram()[0x21]]);
+    eprintln!("timer.pce: {r:?}; check 8 took {polls} polls (499 expected)");
+    assert!(r.ok(), "{r:?}");
+    assert_eq!(r.passed, 8);
+}

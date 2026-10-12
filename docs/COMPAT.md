@@ -4,7 +4,9 @@ Every test ROM and title checked, with its result. Each failure states its cause
 `tests/golden.toml` (test ROMs) and `tests/compat.toml` (titles, with xxh3 frame checkpoints); a
 golden is pinned only after its PNG has been reviewed.
 
-**Summary (2026-10-12, M0):** the HuCard loader takes `.pce` (and the `.pce` in a `.zip`), strips
+**Summary (2026-10-12, M1):** the HuC6280 passes the 65C02 SingleStepTests on the shared subset
+(all 2,089,975 cases), hand-derived tests of every Hudson instruction and cycle count, and Kiwi's
+own timer ROM. **M0:** the HuCard loader takes `.pce` (and the `.pce` in a `.zip`), strips
 a copier header and turns around raw TurboGrafx-16 dumps. All six exit cards load (sha1-checked,
 plain PC Engine byte order, no header). Kiwi's own `hello.pce` reaches its main loop and draws its
 screen. The commercial cards run but show nothing yet: sprites and the rest of the VDC are M2.
@@ -20,6 +22,7 @@ screen. The commercial cards run but show nothing yet: sprites and the rest of t
 | exit titles load (sha1, size, reset vector) | `kiwi-test/tests/compat.rs` (`KIWI_ROMS`) | pass |
 | 65C02 SingleStepTests, the shared subset (209 opcodes) | `kiwi-test/tests/singlestep.rs` (1000 per opcode; `KIWI_SST_FULL=1`: all 2,089,975) | pass |
 | every Hudson instruction and behaviour, hand-derived from the manuals | `kiwi-test/tests/hudson.rs` (19 tests, every opcode's cycle count) | pass |
+| `timer.pce`: the timer's period at both speeds, reload, TIQ and its acknowledge, stop, the interrupt via $FFFA (8 checks, expected values from HB-14, HB-20 to HB-22) | `own_roms.rs` | pass (8/8; check 8 measured 501 polls for 499 derived) |
 
 ## 65C02 SingleStepTests
 
@@ -89,3 +92,9 @@ Decisions where Hudson's manuals are silent, to be checked against test ROMs (M1
 | Splatterhouse (USA) | 512 KB | E000h | loads |
 
 All six USA/Japan files are already in PC Engine byte order (not raw TurboGrafx dumps).
+
+## Public test ROMs
+
+| ROM | Licence | Used |
+|---|---|---|
+| Chris Covell: CPU Timing Test, Screen Dimension Test, Pad Test (chrismcovell.com) | none stated | no: not fetched in CI without a licence; candidates for a local check at M7 |
