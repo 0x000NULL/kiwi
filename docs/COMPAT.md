@@ -155,7 +155,12 @@ Neutopia (compat.rs `neutopia_bram_survives_reboot`, tests/inputs/neutopia-*.tom
 asks to initialize; after YES the BRAM starts `HUBM`, and after a reboot with that BRAM the
 cabinet opens ("There is no file.") and leaves it as it was. `kiwi-test --bram-in/--bram-out`
 does the same by hand.
-A save into a slot needs a sage's password point in the game, so that half is in the hand-play.
+A save into a slot (M5, compat.rs `neutopia_slot_save_continues_after_reboot`): the scripted walk
+tests/inputs/neutopia-slot-save.toml takes the Book of Revival and saves NEUTOPIA 1 at the shrine's
+sage (on blank BRAM the game initializes the cabinet first); after a reboot with that BRAM,
+CONTINUE › File Cabinet › NEUTOPIA 1 resumes at the shrine with the Book held ($0E51 = 1, 0 in a
+new game) and the slot's 24-byte record (the password's data, after the name) in work RAM at
+$15E7. The RAM addresses were found by diffing work RAM around the chest and the save.
 
 ## Timer ROM tolerance
 

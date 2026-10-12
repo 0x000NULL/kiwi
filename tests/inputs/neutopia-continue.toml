@@ -1,0 +1,21 @@
+# Neutopia after a reboot: title, DOWN to CONTINUE, RUN, DOWN to File Cabinet, I, then I on NEUTOPIA 1.
+[[step]]
+at = 1000
+buttons = ["DOWN"]
+frames = 4
+[[step]]
+at = 1030
+buttons = ["RUN"]
+frames = 4
+[[step]]
+at = 1120
+buttons = ["DOWN"]
+frames = 4
+[[step]]
+at = 1150
+buttons = ["I"]
+frames = 4
+[[step]]
+at = 1300
+buttons = ["I"]
+frames = 4

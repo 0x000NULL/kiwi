@@ -122,3 +122,42 @@ fn neutopia_bram_survives_reboot() {
     // is set; the content is what must survive.
     assert_eq!(pce.bram(), &bram[..], "after the reboot the cabinet is read, not initialized again");
 }
+
+/// Neutopia's slot save across a reboot (the M5 gate): the scripted walk from power-on on blank
+/// BRAM takes the Book of Revival ($0E51 = 1) and saves NEUTOPIA 1 through the sage's File
+/// Cabinet; a reboot with that BRAM continues from the slot with the Book still held and the
+/// slot's 24-byte record in work RAM at $15E7, where a new game starts without it.
+#[test]
+fn neutopia_slot_save_continues_after_reboot() {
+    let Some(dir) = kiwi_test::roms_dir() else {
+        eprintln!("KIWI_ROMS unset: skipped");
+        return;
+    };
+    const BOOK: usize = 0x0E51;
+    const RECORD: usize = 0x15E7;
+    let path = dir.join("Neutopia (USA).pce");
+    let inputs = kiwi_test::workspace().join("tests/inputs");
+    let walk = kiwi_test::InputScript::load(&inputs.join("neutopia-slot-save.toml")).unwrap();
+    let cont = kiwi_test::InputScript::load(&inputs.join("neutopia-continue.toml")).unwrap();
+
+    let mut pce = kiwi_test::open(&path).unwrap();
+    let mut book_at_start = None;
+    kiwi_test::run_with_input(&mut pce, &walk, 11000, |f, p| {
+        if f == 5400 {
+            book_at_start = Some(p.ram()[BOOK]);
+        }
+    })
+    .unwrap();
+    assert_eq!(book_at_start, Some(0), "a new game starts without the Book of Revival");
+    assert_eq!(pce.ram()[BOOK], 1, "the walk took the Book of Revival");
+    let bram = pce.bram().to_vec();
+    assert_eq!(&bram[..4], b"HUBM", "the game initialized the File Cabinet");
+    let at = bram.windows(9).position(|w| w == b"NEUTOPIA1").expect("the NEUTOPIA 1 slot");
+    let record = &bram[at + 10..at + 34];
+
+    let mut pce = kiwi_test::open(&path).unwrap();
+    pce.load_bram(&bram);
+    kiwi_test::run_with_input(&mut pce, &cont, 2000, |_, _| {}).unwrap();
+    assert_eq!(pce.ram()[BOOK], 1, "continued from the slot: the Book of Revival is held");
+    assert_eq!(&pce.ram()[RECORD..RECORD + 24], record, "the slot's record was read back");
+}
