@@ -14,3 +14,5 @@ Kiwi's first release will be v1.0.0 (no public release before it).
 - Battery saves in the 2 KB backup RAM, one per game; save states with pictures, slot 9 the
   resume point; rewind and fast-forward.
 - kiwi-ffi for the Fruit Basket iOS and Android apps (docs/ffi-v1.3.md).
+- Every exit title played and benchmarked (docs/COMPAT.md "Per title", "Speed";
+  `scripts/bench-m8.sh`).

@@ -1,0 +1,25 @@
+# M8 per-game play (COMPAT "Per title"): RUN every 2 s through the title, then from frame 1500
+# hold RIGHT with I and II tapped. Bonk, R-Type, SF2'CE and Splatterhouse reach play with it
+# (5400 frames, shots at 1300 1800 2400 3200 4200).
+[[step]]
+at = 400
+buttons = ["RUN"]
+frames = 4
+every = 120
+until = 1300
+[[step]]
+at = 1500
+buttons = ["RIGHT"]
+frames = 4000
+[[step]]
+at = 1500
+buttons = ["I"]
+frames = 6
+every = 24
+until = 5500
+[[step]]
+at = 1510
+buttons = ["II"]
+frames = 6
+every = 50
+until = 5500

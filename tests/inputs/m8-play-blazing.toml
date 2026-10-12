@@ -1,0 +1,21 @@
+# M8 per-game play, Blazing Lazers (COMPAT "Per title"): RUN three times (with one or two it
+# stays on the title; with m8-play.toml's eight it ends up paused on AREA-1), then from frame 1500 I tapped and LEFT now and then.
+# 6000 frames: Area 1, deaths, GAME OVER, the continue screen.
+[[step]]
+at = 400
+buttons = ["RUN"]
+frames = 4
+every = 120
+until = 660
+[[step]]
+at = 1500
+buttons = ["I"]
+frames = 6
+every = 24
+until = 5500
+[[step]]
+at = 1500
+buttons = ["LEFT"]
+frames = 30
+every = 120
+until = 5500

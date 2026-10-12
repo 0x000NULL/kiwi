@@ -216,16 +216,52 @@ ends. No allowed source gives the HuC6280's per-cycle bus activity, so the toler
 
 | Title | Size | Reset | Checkpoint (reviewed) | Furthest checked |
 |---|---|---|---|---|
-| Bonk's Adventure (USA) | 384 KB | E000h | @600 title | the window at full speed (M3) |
-| Blazing Lazers (USA) | 384 KB | E000h | @1000 title | title |
-| R-Type (USA) | 512 KB | E02Ah | @450 title | title (its placement: "Video") |
-| Street Fighter II' - Champion Edition (Japan) | 2.5 MB | E000h | @2600 fight demo | the attract mode's fight (mapper, "Cards") |
+| Bonk's Adventure (USA) | 384 KB | E000h | @600 title | 1-1 played (M8), the window at full speed (M3) |
+| Blazing Lazers (USA) | 384 KB | E000h | @1000 title | Area 1 played to GAME OVER and the continue screen (M8) |
+| R-Type (USA) | 512 KB | E02Ah | @450 title | stage 1 played to GAME OVER, continued (M8); its placement: "Video" |
+| Street Fighter II' - Champion Edition (Japan) | 2.5 MB | E000h | @2600 fight demo | a 1P fight, Ryu against Ken, over several rounds (M8; mapper, "Cards") |
 | Neutopia (USA) | 384 KB | E11Ah | @3000 the shrine's sage | a new game to the Book of Revival and a File Cabinet save that continues after a reboot |
-| Splatterhouse (USA) | 512 KB | E000h | @900 the first stage | the attract mode's first stage |
+| Splatterhouse (USA) | 512 KB | E000h | @900 the first stage | the first stage played, lives lost (M8) |
 
 All six files are in PC Engine byte order (not raw TurboGrafx dumps). The US cards need the
 TurboGrafx-16 region ("Region"). The checkpoints were re-pinned at M7 after the VDC/VCE access
 cycle moved the attract modes by a few frames (same scenes, reviewed again).
+
+### Per title (M8)
+
+Each title was played from power-on with a scripted pad (`kiwi-test <card> --frames 5400 --input
+tests/inputs/m8-play.toml --shots ...`; Blazing Lazers with `m8-play-blazing.toml` for 6000) and
+the shots reviewed (tools/review/m8, gitignored). Kiwi's speed on each is in "Speed" below. No title
+has a per-game hack. What each one leans on, and what is still for the hand-play:
+
+| Title | Plays | Leans on | Open |
+|---|---|---|---|
+| Bonk's Adventure | 1-1: walking, enemies, score, hearts lost | the background scroll, sprites | hand-play: full speed in the window, the feel of the jump |
+| Blazing Lazers | Area 1: shots, power-ups, deaths (the fade to black and back to AREA-1), GAME OVER, CONTINUE | a vertical scroll over a 256-dot display, many sprites | none known |
+| R-Type | stage 1: the BEAM gauge, deaths, GAME OVER, the CONTINUE count-down, continuing | a 336-dot display at 7.16 MHz, MWR sprite width 2 (14 cells a line, "Video") | its picture sits right of centre, as on hardware ("Video") |
+| Street Fighter II' - Champion Edition | a 1P fight with the 2-button pad: rounds, KO, the timer | the SF2 mapper ("Cards"), the Avenue Pad 6 ("Avenue Pad 6") | hand-play: III-VI on the punches and kicks |
+| Neutopia | a new game to the Book of Revival; the File Cabinet save, a reboot and Continue (the compat.rs gate) | the backup RAM ("Backup RAM") | hand-play: the same in the window, the .brm kept across launches |
+| Splatterhouse | the first stage: blows, enemies, lives lost | sprites over a scrolled background | none known |
+
+Not modelled and not needed by these six: the mid-line VDC register latch and the raster
+interrupt's position within the line ("Known differences"); SuperGrafx and CD-ROM² (post-v1.0).
+
+## Speed (M8)
+
+`scripts/bench-m8.sh ROMS` builds `--profile dist` and runs `kiwi --bench` on each title, best of
+two runs, to a fixed frame from power-on (Neutopia with its slot-save walk, 11400 frames; the others
+3000 with no input), checking the frame hash on every run. Gate: p99 <= 16.7 ms and fps >= 60.05.
+The Apple Silicon run (the M8 gate) is separate. On the Windows
+workstation (2026-10-12, 17d5f9e), all six pass:
+
+| Title | Hash | fps (best) | p99 |
+|---|---|---|---|
+| Bonk's Adventure | 1202fa3f22ebc729 | 1929 | 0.64 ms |
+| Blazing Lazers | 55eb6db04fe7f390 | 1806 | 0.64 ms |
+| R-Type | a4d08e4e2e65026f | 1718 | 0.66 ms |
+| Street Fighter II' - Champion Edition | 6a61d9d8b4a7dcba | 1828 | 0.61 ms |
+| Neutopia | 9e812ab866cdf5d5 | 1958 | 0.74 ms |
+| Splatterhouse | c0dcca3df6828183 | 2127 | 0.53 ms |
 
 ## Public test ROMs
 
