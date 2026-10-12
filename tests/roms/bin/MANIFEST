@@ -3,10 +3,12 @@ e3430e462bf7617acab6133df8f0676181fe3866  common/kiwi.inc
 35d880c3bb849fbf6cee940aa1619e0a46ce2bff  common/lib.s
 19a7d32b58ccf149f91c6eca1cace037cf8f9112  common/vdc-data.inc
 7cee3a367ec8514c3fec840205e61c4bcf726e15  hello/hello.s
+bad9d40ee2c42cbdc72b30d24f6dcc2ae2d41e72  psg/psg.s
 2e5a40980529606b86561655c0c1d574f9f9bf09  timer/timer.s
 5f3bdcf9b8a1b5415c5cf04be880d076f4be6649  vdc_bg/vdc_bg.s
 406c930a12e60a249cf410423d0771bea72114b6  vdc_sprites/vdc_sprites.s
 c4ffa1370fe4ce2e89cc08a6847f8234c904d830  bin/hello.pce
+89000bbc91fba2c6ad027c93bafc94521d46d51f  bin/psg.pce
 d041a0c28769bae288adc6c1f466836c52b600c2  bin/timer.pce
 fa7b0a1df40a0861e9c555856438c29eeb2354e9  bin/vdc_bg.pce
 74797190f9864d0de5e7b1573a839c527edd1dd5  bin/vdc_sprites.pce

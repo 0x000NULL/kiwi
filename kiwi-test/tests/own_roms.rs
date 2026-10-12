@@ -110,3 +110,55 @@ fn vdc_bg_rom_passes() {
     assert!(r.ok(), "{r:?}");
     assert_eq!(r.passed, 7);
 }
+
+/// M4: psg.pce plays a sequence of segments (its header lists them) and marks each in SEG ($20).
+/// The sound of each, by segment, against the PSG manual.
+#[test]
+fn psg_rom_sounds_like_the_manual() {
+    let mut pce = kiwi_core::Pce::from_rom(&rom("psg")).unwrap();
+    let mut segs: Vec<Vec<[i16; 2]>> = vec![Vec::new(); 9];
+    let mut buf = Vec::new();
+    let mut last = 0usize;
+    for _ in 0..400 {
+        pce.run_frame();
+        buf.clear();
+        pce.drain_audio(&mut buf);
+        let seg = pce.ram()[0x20] as usize;
+        // a frame whose segment changed holds both: count it for neither
+        if seg == last && seg < segs.len() {
+            segs[seg].extend_from_slice(&buf);
+        }
+        last = seg;
+    }
+    let r = RomResult::read(&pce);
+    assert!(r.ok(), "{r:?}");
+    let rate = kiwi_core::psg::SAMPLE_RATE as f64;
+    let left = |s: &[[i16; 2]]| s.iter().map(|x| x[0]).collect::<Vec<_>>();
+    let right = |s: &[[i16; 2]]| s.iter().map(|x| x[1]).collect::<Vec<_>>();
+    // cycles per second from rising zero crossings
+    let freq = |v: &[i16]| v.windows(2).filter(|w| w[0] <= 0 && w[1] > 0).count() as f64 * rate / v.len() as f64;
+    for (n, s) in segs.iter().enumerate().skip(1).take(7) {
+        assert!(s.len() > 20_000, "segment {n}: {} samples", s.len());
+    }
+
+    let f1 = freq(&left(&segs[1]));
+    assert!((f1 - 440.45).abs() < 4.0, "1: {f1} Hz, A4 is 440.45");
+    assert_eq!(left(&segs[1]), right(&segs[1]), "1: full balance, both sides alike");
+    assert!(segs[1].iter().map(|x| x[0].abs()).max().unwrap() > 4000);
+    assert!(segs[2].iter().all(|x| *x == [0, 0]), "2: R1 = 0 is silence");
+    let f3 = freq(&left(&segs[3]));
+    assert!((f3 - 220.2).abs() < 3.0, "3: {f3} Hz, A3");
+    assert!(right(&segs[3]).iter().all(|&v| v == 0), "3: RAL 0, the right side silent");
+    assert!(segs[4].iter().all(|x| x[0] > 0) && segs[5].iter().all(|x| x[0] < 0), "4, 5: DDA holds $1F, then $00");
+    let distinct: std::collections::HashSet<i16> = left(&segs[6]).into_iter().collect();
+    assert!(distinct.len() > 2 && freq(&left(&segs[6])) > 50.0, "6: noise");
+    // 7: the LFO bends channel 1: its pitch over 20 ms windows spreads around A4
+    let l7 = left(&segs[7]);
+    let pitches: Vec<f64> = l7.chunks(882).filter(|c| c.len() == 882).map(freq).collect();
+    let (lo, hi) = pitches.iter().fold((f64::MAX, 0f64), |(a, b), &p| (a.min(p), b.max(p)));
+    assert!(hi - lo > 60.0 && lo < 440.0 && hi > 440.0, "7: {lo}..{hi} Hz");
+    let l1 = left(&segs[1]);
+    let p1: Vec<f64> = l1.chunks(882).filter(|c| c.len() == 882).map(freq).collect();
+    let spread1 = p1.iter().fold(0f64, |m, &p| m.max(p)) - p1.iter().fold(f64::MAX, |m, &p| m.min(p));
+    assert!(spread1 < 60.0, "1 is steady: {spread1}");
+}
