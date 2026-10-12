@@ -109,8 +109,9 @@ fn tam_tma_map_logical_pages() {
 #[test]
 fn st0_st1_st2_reach_the_vdc_through_the_real_bus() {
     // SS-80 to SS-82, HB-8: ST0/ST1/ST2 write their operand to the HuC6270 with (A1, A0) = 00, 10,
-    // 11, at physical $1FE000 whatever the MPRs hold; 4 cycles. Select MAWR (R00) = $0040, then VWR
-    // (R02) <- $BEEF: VRAM word $0040 = $BEEF.
+    // 11, at physical $1FE000 whatever the MPRs hold; 4 cycles, plus the VDC access cycle
+    // (pcetech.txt 3.; Covell's CPU timing test: 5 on hardware). Select MAWR (R00) = $0040, then
+    // VWR (R02) <- $BEEF: VRAM word $0040 = $BEEF.
     let prog = [0x03, 0x00, 0x13, 0x40, 0x23, 0x00, 0x03, 0x02, 0x13, 0xEF, 0x23, 0xBE];
     let mut rom = vec![0u8; 0x2000];
     rom[..prog.len()].copy_from_slice(&prog);
@@ -122,7 +123,7 @@ fn st0_st1_st2_reach_the_vdc_through_the_real_bus() {
     for _ in 0..6 {
         pce.cpu.step(&mut pce.bus);
     }
-    assert_eq!(pce.cpu.cycles - before, 6 * 4);
+    assert_eq!(pce.cpu.cycles - before, 6 * 5);
     assert_eq!(pce.bus.vdc.vram[0x40], 0xBEEF);
     assert_eq!(pce.bus.vdc.mawr, 0x41, "MAWR advanced by the CR increment (1)");
 }
@@ -478,7 +479,10 @@ fn every_opcode_takes_the_manuals_cycles() {
         // BBRi falls through with the bit set, BBSi with it clear.
         bus.mem[RAM + 0x10] = if op & 0x0F == 0x0F && op < 0x80 { 0xFF } else { 0x00 };
         let got = step(&mut cpu, &mut bus);
-        assert_eq!(got, manual_cycles(op), "opcode {op:02x}");
+        // ST0, ST1, ST2 store to the VDC: Hudson's count plus the VDC access cycle (pcetech.txt
+        // 3.; Chris Covell's CPU timing test has them among the 5-cycle instructions on hardware)
+        let vdc = matches!(op, 0x03 | 0x13 | 0x23) as u64;
+        assert_eq!(got, manual_cycles(op) + vdc, "opcode {op:02x}");
     }
 }
 

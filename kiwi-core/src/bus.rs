@@ -123,6 +123,13 @@ pub struct Bus {
     /// The line being drawn, as 9-bit colour-table indices.
     #[cfg_attr(feature = "savestate", serde(skip, default = "blank_line"))]
     line_buf: Vec<u16>,
+    /// The display line in progress: its row in `frame` and width, and how many of its dots have
+    /// been converted to RGB. A colour-table write during the line converts the dots the beam
+    /// has passed with the old colours first, so raster colour changes land mid-line.
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    line_open: Option<(usize, usize)>,
+    #[cfg_attr(feature = "savestate", serde(skip))]
+    line_done: usize,
     /// Display lines drawn into `frame` this frame, and in the last finished frame.
     pub lines_drawn: u32,
     pub last_lines: u32,
@@ -164,6 +171,8 @@ impl Bus {
             frame_done: false,
             frame: blank_frame(),
             line_buf: blank_line(),
+            line_open: None,
+            line_done: 0,
             lines_drawn: 0,
             last_lines: 0,
         }
@@ -218,7 +227,15 @@ impl Bus {
         let off = addr & 0x1FFF;
         match off >> 10 {
             0 => self.vdc.write(off, v),
-            1 => self.vce.write(off, v),
+            1 => {
+                if off & 6 == 4 {
+                    // a colour-table data write: the dots before the beam keep the old colour
+                    let dot =
+                        (self.line_clock as i64 - (self.vce.picture_start_dot() * self.vce.divider()) as i64) / self.vce.divider() as i64;
+                    self.convert_line(dot.max(0) as usize);
+                }
+                self.vce.write(off, v)
+            }
             2 => {
                 self.io_latch = v;
                 self.psg.sync(self.master);
@@ -281,8 +298,25 @@ impl Bus {
         }
     }
 
+    /// Converts the open display line's dots up to `dot` (exclusive) through the colour table.
+    fn convert_line(&mut self, dot: usize) {
+        if let Some((row, width)) = self.line_open {
+            let end = dot.min(width);
+            if end > self.line_done {
+                let rgb = &self.vce.rgb;
+                let base = row * MAX_WIDTH;
+                for x in self.line_done..end {
+                    self.frame[base + x] = rgb[self.line_buf[x] as usize & 0x1FF];
+                }
+                self.line_done = end;
+            }
+        }
+    }
+
     /// Ends the current line and starts the next one.
     fn next_line(&mut self) {
+        self.convert_line(MAX_WIDTH);
+        self.line_open = None;
         self.line += 1;
         if self.line >= self.vce.lines_per_frame() {
             self.line = 0;
@@ -296,10 +330,8 @@ impl Bus {
         let row = self.lines_drawn as usize;
         let width = self.vce.width() as usize;
         if self.vdc.line(self.line, &mut self.line_buf[..width], self.vce.picture_start_dot()) && row + 1 < MAX_LINES {
-            let rgb = &self.vce.rgb;
-            for (o, &c) in self.frame[row * MAX_WIDTH..row * MAX_WIDTH + width].iter_mut().zip(&self.line_buf[..width]) {
-                *o = rgb[c as usize & 0x1FF];
-            }
+            self.line_open = Some((row, width));
+            self.line_done = 0;
             self.lines_drawn += 1;
         }
     }

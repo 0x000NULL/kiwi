@@ -121,7 +121,7 @@ fn st0_st1_st2_write_the_vdc_ports_without_the_mmu() {
         cpu.step(&mut bus);
     }
     assert_eq!(bus.mem[0x1FE000..0x1FE004], [0x05, 0, 0x34, 0x12]);
-    assert_eq!(bus.ticks, 12);
+    assert_eq!(bus.ticks, 3 * 5, "4 cycles each plus the VDC access cycle");
 }
 
 #[test]

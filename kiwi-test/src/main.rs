@@ -43,6 +43,9 @@ struct Args {
     /// Write the sound of the whole run as a 16-bit stereo WAV at the PSG's rate.
     #[arg(long)]
     wav: Option<PathBuf>,
+    /// Plug in the Avenue Pad 6 (III-VI in input scripts).
+    #[arg(long)]
+    six_button: bool,
 }
 
 fn run(args: &Args) -> anyhow::Result<bool> {
@@ -53,6 +56,7 @@ fn run(args: &Args) -> anyhow::Result<bool> {
         Some(r) => anyhow::bail!("--region {r}: us or jp"),
         None => {}
     }
+    pce.bus.six_button = args.six_button;
     if let Some(p) = &args.bram_in {
         pce.load_bram(&std::fs::read(p)?);
     }

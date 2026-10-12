@@ -69,8 +69,8 @@ Decisions where Hudson's manuals are silent, to be checked against test ROMs (M1
 - Every access to the VDC ($1FE000-$1FE3FF) or the VCE ($1FE400-$1FE7FF), a read, a write or an
   instruction fetch, takes one more cycle at either speed (pcetech.txt 3., note 3: "regardless of
   addressing mode"); a block transfer to the VDC's data port takes 7 cycles a byte. ST0/ST1/ST2
-  keep Hudson's 4 cycles: pcetech's note names accesses through the address bus, and whether the
-  immediate stores pay it is not documented (unverified).
+  pay it too, 5 cycles: Chris Covell's CPU Timing Test times them among the 5-cycle instructions
+  on hardware.
 - A block transfer reading the I/O page's $0800-$17FF (PSG, timer, pad, interrupt registers)
   gets zero and leaves the I/O buffer alone (pcetech.txt 2.: "$0800 through $1400", taken as the
   whole interrupt block).
@@ -94,9 +94,10 @@ read pressed with III IV V VI in the button nibble. Kiwi swaps the set at each r
 bit 1, the start of a poll), only when Settings › Controller is the Avenue Pad 6 (off by default:
 the doc warns older games misread it). The host mask carries III-VI on CORE-ABI's X, Y, L, R
 (bits 10, 11, 9, 8). Street Fighter II' CE decodes the second set into its own bits ($0C77-$0C7F,
-bits 0-3, apart from I/II at $0C74-$0C7C), so the alternation is right. **Unverified:** which
-label sits on which bit of the second nibble (Kiwi: III bit 0, IV bit 1, V bit 2, VI bit 3, the
-doc's order); the hand-play checks SF2's punches and kicks against the pad's labels.
+bits 0-3, apart from I/II at $0C74-$0C7C), so the alternation is right. The second nibble's
+order (III bit 0, IV bit 1, V bit 2, VI bit 3) is verified by Chris Covell's Pad Test, whose
+source and drawing of the pad map bits 0-3 to the buttons labelled III, IV, V, VI (M7, "Chris
+Covell's tests"); the hand-play still checks SF2's punches and kicks.
 
 ## Region
 
@@ -230,7 +231,21 @@ cycle moved the attract modes by a few frames (same scenes, reviewed again).
 
 | ROM | Licence | Used |
 |---|---|---|
-| Chris Covell: CPU Timing Test, Screen Dimension Test, Pad Test (chrismcovell.com) | none stated | no: not fetched in CI without a licence; candidates for a local check at M7 |
+| Chris Covell: CPU Timing Test 1.0, Pad Test, Screen Dimension Test (chrismcovell.com/data/, the author's host; sha256 in CLEAN-ROOM) | none stated | locally only (M7: never committed, not fetched in CI); results below |
+
+### Chris Covell's tests (M7, run locally)
+
+`tools/tests/covell` (gitignored). Run with `kiwi-test <rom> --frames N --png out.png`
+(`--six-button` for the Avenue Pad 6) and compared with the hardware photographs in each
+package.
+
+| Test | Result | Notes |
+|---|---|---|
+| Pad Test | pass | With the 2-button pad, I lights I. With the Avenue Pad 6 (`--six-button`), I + III + V light exactly the buttons labelled I, III and V on the test's own drawing of the pad. Its source reads the second set's nibble as bits 0-3 = III, IV, V, VI, Kiwi's order: **the Avenue Pad 6 label order is verified** |
+| CPU Timing Test, 2- to 8-cycle pages (RAM) | pass on the instruction counts: every page's split is vertical, as on hardware | Needed two fixes it found: colour-table writes now land mid-line (the dots the beam has passed keep the old colour), and ST0/ST1/ST2 take 5 cycles (Hudson's 4 + the VDC access cycle), as the test's 5-cycle page shows on hardware. The split stands about 20 dots further left than on the hardware photograph on every page: a constant offset, the dot within the line at which Kiwi raises VBlank ("Known differences") |
+| CPU Timing Test, X-cycle page (block transfers) | RAM rows as hardware; VRAM rows differ | The test sizes its VRAM block transfers for about 8 cycles a byte on hardware ($33 bytes to a line); Kiwi charges 7 (6 + the VDC access cycle) and does not model the VDC's access slots ("Known differences") |
+| Screen Dimension Test | runs (its 256 x 240 panel and corner sprites draw) | No hardware photograph in the package; its readme's measured largest visible pictures (282 x 242 at 5.37 MHz from HSW 2, HDS 0; 377 at 7.16 MHz; 565 at 10.74 MHz; 242 lines) agree with pcetech.txt 9.'s table used for "Video"'s window check. Kiwi's frame is the display lines (here 240), not the 242-line visible area: the frame size the apps scale (docs/ffi-v1.3.md) |
+
 
 ## Known differences
 
@@ -239,7 +254,9 @@ cards' checkpoints.
 
 | Area | Kiwi | Cause |
 |---|---|---|
-| Mid-line VDC writes | each line is drawn whole when it starts; a write during a line (scroll, CR, the colour table) shows from the next line | no allowed source gives the dot at which the VDC latches BXR/BYR/CR or fires RCR within the line; H7-7's "valid with the next scanning line" is followed. Raster effects that change registers mid-line (pcetech.txt 6.'s palette flicker, Coryoon's fades) are drawn a line late, without the stretched dots |
+| Mid-line VDC writes | each line's background and sprites are drawn when it starts; a VDC register write during a line (scroll, CR) shows from the next line. Colour-table writes do land mid-line (the line is converted to colours up to the beam first), but without pcetech.txt 6.'s stretched dot during the CPU's access | no allowed source gives the dot at which the VDC latches BXR/BYR/CR within the line; H7-7's "valid with the next scanning line" is followed |
+| Where in the line interrupts fire | VBlank and RCR are raised as the line starts (horizontal sync) | Covell's CPU Timing Test puts the hardware's raster split about 20 dots (some 80 master clocks) right of Kiwi's on every page: the interrupt comes later in the line than Kiwi raises it. Moving it shifts all game timing; left for a later revision with the checkpoints re-reviewed |
+| VRAM block transfers | 7 cycles a byte (6 + the VDC access cycle) | Covell's X-cycle page shows about 8 on hardware, from the VDC's access slots (MWR's VM table, H7-8; BSY), which Kiwi does not model |
 | VCR and the repeated display | the display window is VSW + VDS + 3 lines down, VDW + 1 lines; VCR is not used | pcetech.txt 7. describes the display counter restarting after VDW + 3 + VCR lines (a second picture when VCR is short); no exit card relies on it |
 | Frame length | 262 lines, 263 with VCE CR bit 2 | pcetech.txt 7. counts 263 lines (14 + 242 + 4 + 3) and calls CR bit 2 an edge blur that alternates lines between frames; Hudson's VCE manual documents only bits 0-1. Kiwi's reading of bit 2 as the 263-line frame (the alternation) is unverified |
 | DMA durations | VRAM-VRAM DMA completes at once (at VBlank, or at once in VBlank/burst); SATB DMA copies at VBlank | pcetech.txt 5.4 gives only the DS line; no source gives the transfer rates |
@@ -251,5 +268,4 @@ cards' checkpoints.
 | TMA with several bits | the lowest selected MPR | pcetech.txt 2.: "values from several MPRs are combined ... I have not figured out exactly how" |
 | TSB/TRB N and V | from the operand (Hudson) | pcetech.txt says from the result ("CPU") |
 | Noise LFSR | 15-bit, taps 15/14 | no allowed source ("PSG") |
-| Avenue Pad 6 labels | III-VI on the second nibble's bits 0-3 | unverified; the hand-play ("Avenue Pad 6") |
 | CD sense bit ($1000 bit 7) | 1 (no CD unit) while the backup RAM answers | the backup RAM is the CD unit's (pcetech.txt 8.), but games that check bit 7 would then look for a CD system; Neutopia does not check it |

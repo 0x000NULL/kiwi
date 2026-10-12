@@ -511,9 +511,9 @@ impl Cpu {
                     0x13 => 2,
                     _ => 3,
                 };
-                // pcetech.txt's extra cycle for VDC accesses is not applied here: it names reads,
-                // writes and fetches through the address bus, and Hudson's count for ST0-2 (4)
-                // is kept (unverified, docs/COMPAT.md "CPU").
+                // Hudson's 4 cycles plus the VDC access cycle (pcetech.txt 3.): Chris Covell's CPU
+                // timing test times ST0, ST1 and ST2 among the 5-cycle instructions on hardware.
+                self.cyc += 1;
                 bus.write(0x1FE000 | port, v);
             }
 
