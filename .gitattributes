@@ -1,0 +1,8 @@
+# Shell scripts and the test ROMs' sources are built on Linux too (CI).
+*.sh text eol=lf
+tests/roms/**/*.s text eol=lf
+tests/roms/**/*.inc text eol=lf
+tests/roms/bin/MANIFEST text eol=lf
+*.pce binary
+*.png binary
+*.ico binary

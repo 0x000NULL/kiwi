@@ -1,0 +1,29 @@
+[package]
+name = "kiwi-test"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Kiwi's headless harness for kiwi-core: load a HuCard, run N frames, hash and dump the picture, check Kiwi's own test ROMs, run the 65C02 SingleStepTests."
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "kiwi-test"
+path = "src/main.rs"
+
+[dependencies]
+kiwi-core = { path = "../kiwi-core", features = ["savestate"] }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+png = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+sha1_smol = "1"

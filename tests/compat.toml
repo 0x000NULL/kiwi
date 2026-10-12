@@ -1,0 +1,46 @@
+# Commercial checkpoints: the exit titles in KIWI_ROMS (read only; sha1s from its MANIFEST).
+# M0 pins what loads: the size, the reset vector, and that the dump is not bit-reversed.
+# Frame checkpoints (xxh3 after scripted input; the PNGs are never committed) are added from M2,
+# each only after its contact sheet has been reviewed.
+
+[[title]]
+name = "bonk"
+file = "Bonk's Adventure (USA).pce"
+sha1 = "403c4fbdb617cea5b8cd0c8d06ae988f6aef93bd"
+size = 393216
+reset = 0xE000
+
+[[title]]
+name = "blazing-lazers"
+file = "Blazing Lazers (USA).pce"
+sha1 = "13712aaee596ad96ab743d5e82ed96895089afeb"
+size = 393216
+reset = 0xE000
+
+[[title]]
+name = "r-type"
+file = "R-Type (USA).pce"
+sha1 = "7e3d4dc9e8d880ac8d813fa69af0c6804b75cd9a"
+size = 524288
+reset = 0xE02A
+
+[[title]]
+name = "sf2ce"
+file = "Street Fighter II' - Champion Edition (Japan).pce"
+sha1 = "e757ecdf857803cb46cdf37ecf4596f6eaccdd76"
+size = 2621440
+reset = 0xE000
+
+[[title]]
+name = "neutopia"
+file = "Neutopia (USA).pce"
+sha1 = "95d5fdbd6c9d6da2f288312309c2badd92f89cf4"
+size = 393216
+reset = 0xE11A
+
+[[title]]
+name = "splatterhouse"
+file = "Splatterhouse (USA).pce"
+sha1 = "e2167b5d67a065ec97763d3ee843ac2b2328c082"
+size = 524288
+reset = 0xE000

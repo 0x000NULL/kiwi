@@ -1,0 +1,173 @@
+//! HuCards: `.pce` images. A 512-byte copier header (an image whose length is 512 more than a
+//! multiple of 8 KB) is stripped. TurboGrafx-16 (US) HuCards have their data lines in the
+//! opposite order to the PC Engine's, so a raw dump of one reads every byte bit-reversed; such an
+//! image is detected by its reset vector and turned around once at load.
+//!
+//! The reset sequence reads the vector through MPR7 = 0 (HB-18), so it is the last two bytes of
+//! the first 8 KB bank, and the program starts in that bank at logical $E000-$FFFF. An image whose
+//! vector points below $E000 as stored, but into $E000-$FFFF bit-reversed, is a reversed dump.
+
+use std::fmt;
+
+pub const BANK: usize = 0x2000;
+/// HuCards occupy physical banks $00-$7F (1 MB of the 2 MB space).
+pub const CARD_BANKS: usize = 0x80;
+/// The largest HuCard (Street Fighter II' Champion Edition, with its mapper): 2.5 MB.
+pub const MAX_SIZE: usize = 0x280000;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CardError {
+    Empty,
+    TooLarge(usize),
+    /// Not a whole number of 8 KB banks after the header strip.
+    BadSize(usize),
+}
+
+impl fmt::Display for CardError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CardError::Empty => write!(f, "empty HuCard image"),
+            CardError::TooLarge(n) => write!(f, "HuCard image too large ({n} bytes; the largest is {MAX_SIZE})"),
+            CardError::BadSize(n) => write!(f, "HuCard image is {n} bytes, not a multiple of 8 KB"),
+        }
+    }
+}
+
+impl std::error::Error for CardError {}
+
+/// What the loader found in the image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "savestate", derive(serde::Serialize, serde::Deserialize))]
+pub struct CardInfo {
+    /// A 512-byte copier header was stripped.
+    pub header: bool,
+    /// The image was a raw TurboGrafx-16 dump (bit-reversed) and has been turned around.
+    pub bit_reversed: bool,
+}
+
+#[derive(Clone)]
+pub struct Card {
+    pub rom: Vec<u8>,
+    pub info: CardInfo,
+    /// The ROM offset behind each physical bank $00-$7F.
+    map: [u32; CARD_BANKS],
+}
+
+impl fmt::Debug for Card {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Card").field("size", &self.rom.len()).field("info", &self.info).finish()
+    }
+}
+
+/// Reverses the bit order of a byte (D0..D7 <-> D7..D0).
+pub const fn reverse_bits(b: u8) -> u8 {
+    b.reverse_bits()
+}
+
+fn vector_hi_ok(hi: u8) -> bool {
+    hi >= 0xE0
+}
+
+impl Card {
+    /// Loads a `.pce` image.
+    pub fn load(bytes: &[u8]) -> Result<Card, CardError> {
+        if bytes.is_empty() {
+            return Err(CardError::Empty);
+        }
+        let header = bytes.len() % BANK == 512;
+        let body = if header { &bytes[512..] } else { bytes };
+        if body.is_empty() {
+            return Err(CardError::Empty);
+        }
+        if body.len() > MAX_SIZE {
+            return Err(CardError::TooLarge(body.len()));
+        }
+        if body.len() % BANK != 0 {
+            return Err(CardError::BadSize(body.len()));
+        }
+        let mut rom = body.to_vec();
+        let hi = rom[0x1FFF];
+        let bit_reversed = !vector_hi_ok(hi) && vector_hi_ok(reverse_bits(hi));
+        if bit_reversed {
+            for b in &mut rom {
+                *b = reverse_bits(*b);
+            }
+        }
+        let map = Self::layout(rom.len());
+        Ok(Card { rom, info: CardInfo { header, bit_reversed }, map })
+    }
+
+    /// The bank-to-offset table. A card whose size is a power of two mirrors across $00-$7F.
+    /// Other sizes (the 384 KB and 768 KB cards) wrap by modulo for now; their documented
+    /// layouts are M5 (docs/COMPAT.md "Cards").
+    fn layout(len: usize) -> [u32; CARD_BANKS] {
+        let banks = len / BANK;
+        let mut map = [0u32; CARD_BANKS];
+        for (b, m) in map.iter_mut().enumerate() {
+            *m = ((b % banks) * BANK) as u32;
+        }
+        map
+    }
+
+    /// The byte at physical address `addr` (< $100000).
+    #[inline]
+    pub fn read(&self, addr: u32) -> u8 {
+        let bank = (addr >> 13) as usize & (CARD_BANKS - 1);
+        self.rom[self.map[bank] as usize + (addr as usize & (BANK - 1))]
+    }
+
+    /// The reset vector as the CPU will read it.
+    pub fn reset_vector(&self) -> u16 {
+        u16::from_le_bytes([self.rom[0x1FFE], self.rom[0x1FFF]])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn image(banks: usize) -> Vec<u8> {
+        let mut v = vec![0u8; banks * BANK];
+        for (i, b) in v.iter_mut().enumerate() {
+            *b = (i >> 13) as u8;
+        }
+        v[0x1FFE] = 0x00;
+        v[0x1FFF] = 0xE0;
+        v
+    }
+
+    #[test]
+    fn plain_image() {
+        let c = Card::load(&image(4)).unwrap();
+        assert_eq!(c.info, CardInfo::default());
+        assert_eq!(c.reset_vector(), 0xE000);
+        assert_eq!(c.read(0x2000 * 3 + 5), 3);
+        assert_eq!(c.read(0x2000 * 5), 1, "mirrors");
+    }
+
+    #[test]
+    fn copier_header_is_stripped() {
+        let mut v = vec![0xAAu8; 512];
+        v.extend(image(2));
+        let c = Card::load(&v).unwrap();
+        assert!(c.info.header);
+        assert_eq!(c.rom.len(), 2 * BANK);
+        assert_eq!(c.reset_vector(), 0xE000);
+    }
+
+    #[test]
+    fn us_bit_reversed_image_is_turned_around() {
+        let plain = image(2);
+        let rev: Vec<u8> = plain.iter().map(|&b| reverse_bits(b)).collect();
+        let c = Card::load(&rev).unwrap();
+        assert!(c.info.bit_reversed);
+        assert_eq!(c.rom, plain);
+    }
+
+    #[test]
+    fn bad_sizes() {
+        assert_eq!(Card::load(&[]).unwrap_err(), CardError::Empty);
+        assert_eq!(Card::load(&vec![0; 1000]).unwrap_err(), CardError::BadSize(1000));
+        assert!(matches!(Card::load(&vec![0; MAX_SIZE + BANK]), Err(CardError::TooLarge(_))));
+    }
+}

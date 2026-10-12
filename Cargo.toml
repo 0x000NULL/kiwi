@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = ["kiwi-core", "kiwi-test", "kiwi-frontend", "kiwi-ffi"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+authors = ["Ethan Aldrich"]
+rust-version = "1.89"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package.kiwi-core]
+opt-level = 3
+
+[profile.release]
+debug = 1
+lto = "thin"
+codegen-units = 4
+
+# Shipped binaries (the release workflow builds with `--profile dist`). Judge speed only here.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+strip = true
+debug = false

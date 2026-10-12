@@ -1,0 +1,17 @@
+[package]
+name = "kiwi-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Kiwi's PC Engine / TurboGrafx-16 emulator core: HuC6280, HuCards, VDC, VCE, PSG, pad. No dependencies by default."
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+bincode = { version = "1.3", optional = true }
+
+[features]
+default = []
+# Save states via serde + bincode. Off by default so the core stays dependency-free.
+savestate = ["serde", "bincode"]

@@ -11,6 +11,8 @@
 *.gg
 *.sg
 *.pce
+# ...except Kiwi's own test ROMs (MIT, built by scripts/build-test-roms.*)
+!tests/roms/bin/*.pce
 *.sgx
 *.neo
 *.a26
