@@ -121,6 +121,26 @@ impl Card {
         self.rom[self.map[bank] as usize + (addr as usize & (BANK - 1))]
     }
 
+    /// A card larger than the 1 MB card space (Street Fighter II' Champion Edition's 2.5 MB):
+    /// its first 512 KB stay at banks $00-$3F, and banks $40-$7F show one of the 512 KB pages
+    /// after it, chosen by a write to $001FF0-$001FF3 (COMPAT "Cards").
+    pub fn paged(&self) -> bool {
+        self.rom.len() > CARD_BANKS * BANK
+    }
+
+    /// The byte at `addr` (banks $40-$7F) with page `page` selected.
+    #[inline]
+    pub fn read_page(&self, page: u8, addr: u32) -> u8 {
+        let off = 0x80000 + page as usize * 0x80000 + (addr as usize & 0x7FFFF);
+        self.rom[off % self.rom.len()]
+    }
+
+    /// The byte the CPU reads at `addr` (< $100000) with page `page` selected.
+    #[inline]
+    pub fn read_mapped(&self, page: u8, addr: u32) -> u8 {
+        if addr >= 0x80000 && self.paged() { self.read_page(page, addr) } else { self.read(addr) }
+    }
+
     /// The reset vector as the CPU will read it.
     pub fn reset_vector(&self) -> u16 {
         u16::from_le_bytes([self.rom[0x1FFE], self.rom[0x1FFF]])
@@ -139,6 +159,19 @@ mod tests {
         v[0x1FFE] = 0x00;
         v[0x1FFF] = 0xE0;
         v
+    }
+
+    #[test]
+    fn a_card_past_1_mb_pages_its_upper_half() {
+        // 2.5 MB: 320 banks, the first 512 KB fixed, four 512 KB pages at $40-$7F
+        let c = Card::load(&image(320)).unwrap();
+        assert!(c.paged() && !Card::load(&image(128)).unwrap().paged());
+        assert_eq!(c.read_mapped(0, 0x3F * 0x2000), 0x3F, "the fixed half");
+        for page in 0..4u8 {
+            let want = (64 + 64 * page as usize) as u8; // bank 64 + 64 x page, as the image numbers it (mod 256)
+            assert_eq!(c.read_mapped(page, 0x40 * 0x2000), want, "page {page} at bank $40");
+            assert_eq!(c.read_mapped(page, 0x7F * 0x2000), want.wrapping_add(63), "page {page} at bank $7F");
+        }
     }
 
     #[test]

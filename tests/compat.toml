@@ -45,6 +45,10 @@ sha1 = "e757ecdf857803cb46cdf37ecf4596f6eaccdd76"
 size = 2621440
 reset = 0xE000
 
+[[title.shot]]
+frame = 2600
+pending = "M5: review (the SF2 mapper's fight demo)"
+
 [[title]]
 name = "neutopia"
 file = "Neutopia (USA).pce"

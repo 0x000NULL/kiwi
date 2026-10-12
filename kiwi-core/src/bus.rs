@@ -89,6 +89,9 @@ pub struct Bus {
     /// page says the opposite; the US exit cards decide it: Bonk's Adventure (USA) reads $1000,
     /// ANDs #$40 and starts only when the result is zero (docs/COMPAT.md "Region").
     pub us_region: bool,
+    /// The 512 KB page a paged card (`Card::paged`) shows at banks $40-$7F: the last of
+    /// $001FF0-$001FF3 written.
+    pub card_page: u8,
     pub fast: bool,
     /// The last byte on the CPU's internal data bus, which the timer, pad and interrupt registers'
     /// unused bits read back.
@@ -130,6 +133,7 @@ impl Bus {
             pad_port: 0,
             buttons: 0,
             us_region: false,
+            card_page: 0,
             fast: false,
             io_latch: 0,
             master: 0,
@@ -270,7 +274,7 @@ impl Bus {
 impl CpuBus for Bus {
     fn read(&mut self, addr: u32) -> u8 {
         match addr >> 13 {
-            0x00..=0x7F => self.card.as_ref().map_or(0xFF, |c| c.read(addr)),
+            0x00..=0x7F => self.card.as_ref().map_or(0xFF, |c| c.read_mapped(self.card_page, addr)),
             0xF7 if self.bram_unlocked => self.bram[addr as usize & (BRAM_SIZE - 1)],
             0xF8..=0xFB => self.ram[addr as usize & 0x1FFF],
             0xFF => self.io_read(addr),
@@ -289,13 +293,16 @@ impl CpuBus for Bus {
             }
             0xF8..=0xFB => self.ram[addr as usize & 0x1FFF] = v,
             0xFF => self.io_write(addr, v),
+            0x00 if addr & 0x1FFC == 0x1FF0 && self.card.as_ref().is_some_and(|c| c.paged()) => {
+                self.card_page = (addr & 3) as u8;
+            }
             _ => {}
         }
     }
 
     fn peek(&self, addr: u32) -> u8 {
         match addr >> 13 {
-            0x00..=0x7F => self.card.as_ref().map_or(0xFF, |c| c.read(addr)),
+            0x00..=0x7F => self.card.as_ref().map_or(0xFF, |c| c.read_mapped(self.card_page, addr)),
             0xF8..=0xFB => self.ram[addr as usize & 0x1FFF],
             _ => 0xFF,
         }

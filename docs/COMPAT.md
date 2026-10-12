@@ -68,7 +68,7 @@ Decisions where Hudson's manuals are silent, to be checked against test ROMs (M1
 |---|---|
 | power of two (8 KB to 1 MB) | mirrored across banks $00-$7F |
 | 384 KB, 768 KB | two parts: the first two thirds at $00-$3F, the last third at $40-$7F, each mirrored in its half. Evidence: Neutopia (384 KB) maps banks $4C/$4D; under plain mirroring its picture is garbage, under this layout it boots |
-| 2.5 MB (Street Fighter II' CE) | its mapper is M5 |
+| 2.5 MB (Street Fighter II' CE) | paged: the first 512 KB fixed at $00-$3F; banks $40-$7F show one of the four 512 KB pages after it, the one chosen by the last write to $001FF0-$001FF3 (the value is not used). No allowed document describes it (pcetech.txt is not in hand); the evidence is the game: in 3000 frames of its attract mode it writes only those four addresses in card space, always $00, and with this window its subtitle, character select and fight demo draw correctly where plain mirroring garbled them. The page is in the bus (`card_page`), so states carry it |
 
 ## Region
 
