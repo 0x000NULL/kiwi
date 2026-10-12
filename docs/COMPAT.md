@@ -18,7 +18,27 @@ screen. The commercial cards run but show nothing yet: sprites and the rest of t
 | `hello.pce` as a bit-reversed US dump, and with a 512-byte header | `own_roms.rs` | pass |
 | `tests/roms/bin` matches its sources (MANIFEST) | `own_roms.rs`; CI also rebuilds it with the pinned WLA-DX and diffs | pass |
 | exit titles load (sha1, size, reset vector) | `kiwi-test/tests/compat.rs` (`KIWI_ROMS`) | pass |
-| 65C02 SingleStepTests (shared subset) | M1 | - |
+| 65C02 SingleStepTests, the shared subset (209 opcodes) | `kiwi-test/tests/singlestep.rs` (1000 per opcode; `KIWI_SST_FULL=1`: all 2,089,975) | pass |
+| every Hudson instruction and behaviour, hand-derived from the manuals | `kiwi-test/tests/hudson.rs` (19 tests, every opcode's cycle count) | pass |
+
+## 65C02 SingleStepTests
+
+`rockwell65c02/v1` at 2f6980a (the 65C02 with the Rockwell bit instructions, which the HuC6280
+has). Compared after one instruction: A, X, Y, S, PC, P, RAM. Not compared: bus cycles (the
+HuC6280's counts are its own; hudson.rs checks every opcode's count against the manual).
+
+Excluded opcodes (47): BRK ($00, the HuC6280 vectors through $FFF6); the Hudson instructions that
+reuse 65C02 cells (SXY SAX SAY ST0 ST1 ST2 TMA TAM CSL CSH BSR CLA CLX CLY TII TDD TIN TIA TAI,
+TST x4, SET); the cells blank on the HuC6280's map, undocumented NOPs on the 65C02 ($0B $1B $2B
+$33 $3B $4B $5B $5C $63 $6B $7B $8B $9B $AB $BB $CB $DB $DC $E2 $EB $FB $FC).
+
+Masked:
+- P bits 4 and 5 everywhere (B is not a flag; bit 5 is the HuC6280's T, always 1 on the 65C02).
+  The initial P's bit 5 is cleared before the instruction (else it would be a memory operation).
+- N and V for BIT #nn ($89), TSB ($04 $0C), TRB ($14 $1C): set from memory on the HuC6280 (HB-5),
+  untouched on the 65C02.
+- V for decimal ADC/SBC: unaffected on the HuC6280 (SS-17, SS-74).
+- Bit 5 of the byte PHP ($08) pushes (T = 0 on the HuC6280).
 
 ## CPU
 
