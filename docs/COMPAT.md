@@ -255,8 +255,9 @@ interrupt's position within the line ("Known differences"); SuperGrafx and CD-RO
 `scripts/bench-m8.sh ROMS` builds `--profile dist` and runs `kiwi --bench` on each title, best of
 two runs, to a fixed frame from power-on (Neutopia with its slot-save walk, 11400 frames; the others
 3000 with no input), checking the frame hash on every run. Gate: p99 <= 16.7 ms and fps >= 60.05.
-The Apple Silicon run (the M8 gate) is separate. On the Windows
-workstation (2026-10-12, 17d5f9e), all six pass:
+**The M8 gate passed on Apple Silicon (A18 Pro, 2026-10-12, c02aa20):** 6 of 6, best of two
+under dist, every hash matching; p99 0.94-1.09 ms, 1460-1742 fps (on the Mac).
+On the Windows development PC (2026-10-12, 17d5f9e), all six pass too:
 
 | Title | Hash | fps (best) | p99 |
 |---|---|---|---|
