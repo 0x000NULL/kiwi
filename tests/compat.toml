@@ -25,7 +25,6 @@ reset = 0xE000
 [[title.shot]]
 frame = 1000
 hash = "53763d4cee209ae1"
-pending = "M7: re-pin after review (the VDC/VCE access cycle moved the attract mode; was 49a6c6a93e5264a1)"
 
 [[title]]
 name = "r-type"
@@ -37,7 +36,6 @@ reset = 0xE02A
 [[title.shot]]
 frame = 450
 hash = "bac5e182a28141e4"
-pending = "M7: pin after review (placement checked against pcetech.txt's display table: COMPAT Video)"
 
 [[title]]
 name = "sf2ce"
@@ -49,7 +47,6 @@ reset = 0xE000
 [[title.shot]]
 frame = 2600
 hash = "7ab8cecd386c74a1"
-pending = "M7: re-pin after review (the VDC/VCE access cycle moved the attract mode; was 2937c9fedc86e6bd)"
 
 [[title]]
 name = "neutopia"
@@ -73,4 +70,3 @@ reset = 0xE000
 [[title.shot]]
 frame = 900
 hash = "7e2223dc598c382c"
-pending = "M7: re-pin after review (the VDC/VCE access cycle moved the attract mode; was d16c64e1aebcdf32)"

@@ -121,7 +121,10 @@ Japan; `kiwi-test --region us|jp` overrides it.
   master clocks) of Kiwi's window at all three. The window is the 1024 master clocks inside a
   TV's overscan, narrower than that largest area. R-Type (USA) sets a 336-dot display at 7.16 MHz
   (HSW 3, HDS 4): dots 72-407, so its picture sits 8 dots from the left edge and loses 3 on the
-  right; its title is right of centre on the hardware too (pinned at M7).
+  right; its title is right of centre on the hardware too. R-Type @450 (bac5e182a28141e4) is
+  pinned on that evidence (M7 review): the largest viewable area pcetech.txt 9.
+  measured is centred within 2 dots of Kiwi's window, and the game's own 336-dot display starting
+  at dot 72 puts the logo right of centre.
 - The raster counter is 64 on the first display line (H7-7; pcetech.txt 5.1: RCR $40 is the
   first display line, $146 the line before the next frame's, anything else never matches). The
   RCR and VBlank interrupts are raised at the start of the line, before it is drawn, so a
