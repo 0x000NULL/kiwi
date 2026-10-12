@@ -1,0 +1,5 @@
+# Neutopia: RUN at the title (START), into the opening room and the elder's story.
+[[step]]
+at = 1000
+buttons = ["RUN"]
+frames = 4

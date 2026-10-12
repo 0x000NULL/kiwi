@@ -55,6 +55,11 @@ file = "Neutopia (USA).pce"
 sha1 = "95d5fdbd6c9d6da2f288312309c2badd92f89cf4"
 size = 393216
 reset = 0xE11A
+input = "neutopia-start.toml"
+
+[[title.shot]]
+frame = 3000
+pending = "M5: review (the opening room)"
 
 [[title]]
 name = "splatterhouse"
@@ -62,3 +67,7 @@ file = "Splatterhouse (USA).pce"
 sha1 = "e2167b5d67a065ec97763d3ee843ac2b2328c082"
 size = 524288
 reset = 0xE000
+
+[[title.shot]]
+frame = 900
+pending = "M5: review (the attract demo)"
