@@ -70,6 +70,17 @@ Decisions where Hudson's manuals are silent, to be checked against test ROMs (M1
 | 384 KB, 768 KB | two parts: the first two thirds at $00-$3F, the last third at $40-$7F, each mirrored in its half. Evidence: Neutopia (384 KB) maps banks $4C/$4D; under plain mirroring its picture is garbage, under this layout it boots |
 | 2.5 MB (Street Fighter II' CE) | paged: the first 512 KB fixed at $00-$3F; banks $40-$7F show one of the four 512 KB pages after it, the one chosen by the last write to $001FF0-$001FF3 (the value is not used). No allowed document describes it (pcetech.txt is not in hand); the evidence is the game: in 3000 frames of its attract mode it writes only those four addresses in card space, always $00, and with this window its subtitle, character select and fight demo draw correctly where plain mirroring garbled them. The page is in the bus (`card_page`), so states carry it |
 
+## Avenue Pad 6 (M5)
+
+pcedocs pce_io: the pad sends two sets in turn, the usual one and one whose four directions all
+read pressed with III IV V VI in the button nibble. Kiwi swaps the set at each rising CLR ($1000
+bit 1, the start of a poll), only when Settings › Controller is the Avenue Pad 6 (off by default:
+the doc warns older games misread it). The host mask carries III-VI on CORE-ABI's X, Y, L, R
+(bits 10, 11, 9, 8). Street Fighter II' CE decodes the second set into its own bits ($0C77-$0C7F,
+bits 0-3, apart from I/II at $0C74-$0C7C), so the alternation is right. **Unverified:** which
+label sits on which bit of the second nibble (Kiwi: III bit 0, IV bit 1, V bit 2, VI bit 3, the
+doc's order); the hand-play checks SF2's punches and kicks against the pad's labels.
+
 ## Region
 
 Port $1000 bit 6 reads 0 on a TurboGrafx-16 and 1 on a PC Engine. The pcedocs page

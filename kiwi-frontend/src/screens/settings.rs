@@ -16,7 +16,7 @@
 
 use crate::debug_ui::{Hotkey, HotkeyMap};
 use crate::input::bit;
-use crate::settings::{AudioMode, FfLimit, Pacing, PictureSize, ResumeMode, ScreenFit, Settings};
+use crate::settings::{AudioMode, Controller, FfLimit, Pacing, PictureSize, ResumeMode, ScreenFit, Settings};
 use crate::ui::canvas::{Canvas, Clip, round_rect_path, segs_to_path};
 use crate::ui::drawings::{self, Drawing, Geometry};
 use crate::ui::input::{Action, KeyMap, PadMap, UiInput, bindable, key_name, pad_button_name};
@@ -87,6 +87,7 @@ enum Item {
     Rewind,
     RunAhead,
     Resume,
+    Controller,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,9 +142,10 @@ const HOT_RIGHT: [(Hotkey, &str); 5] = [
     (Hotkey::FullScreen, "Full screen"),
 ];
 
-/// The pad's buttons in focus order: the right-hand callouts I, II, RUN, SELECT, then the D-pad.
-fn button_order() -> [u16; 8] {
-    ["I", "II", "RUN", "SELECT", "UP", "DOWN", "LEFT", "RIGHT"].map(bit)
+/// The pad's buttons in focus order: the right-hand callouts I, II, RUN, SELECT, the Avenue Pad
+/// 6's III to VI under them, then the D-pad.
+fn button_order() -> [u16; 12] {
+    ["I", "II", "RUN", "SELECT", "III", "IV", "V", "VI", "UP", "DOWN", "LEFT", "RIGHT"].map(bit)
 }
 
 pub struct SettingsScreen {
@@ -237,6 +239,7 @@ fn option_labels(item: Item, ctx: &SettingsCtx) -> Vec<String> {
         Item::Rewind => s(&["Off", "5 s", "10 s", "30 s"]),
         Item::RunAhead => s(&["Off", "1 frame", "2 frames"]),
         Item::Resume => s(&["Ask", "Always", "Off"]),
+        Item::Controller => s(&["2-button pad", "Avenue Pad 6"]),
         Item::Device => {
             let mut v = vec!["Default".to_string()];
             v.extend(ctx.audio_devices.iter().cloned());
@@ -266,6 +269,7 @@ fn option_selected(item: Item, ctx: &SettingsCtx) -> Option<usize> {
         Item::Rewind => [0, 5, 10, 30].iter().position(|&n| n == st.rewind_seconds),
         Item::RunAhead => Some(st.run_ahead.min(2) as usize),
         Item::Resume => Some(st.resume as usize),
+        Item::Controller => Some(st.controller as usize),
         Item::Autosave => match st.autosave_frames {
             60 => Some(0),
             300 => Some(1),
@@ -337,7 +341,7 @@ impl SettingsScreen {
             }
             1 => {
                 let mut v: Vec<Item> = (0..st.library_folders.len()).map(Item::Folder).collect();
-                v.extend([Item::AddFolder, Item::Device, Item::Audio, Item::Pacing, Item::FfLimit, Item::RunAhead]);
+                v.extend([Item::AddFolder, Item::Controller, Item::Device, Item::Audio, Item::Pacing, Item::FfLimit, Item::RunAhead]);
                 v
             }
             _ => vec![Item::Autosave, Item::OpenFolder, Item::Rewind, Item::Resume],
@@ -451,6 +455,7 @@ impl SettingsScreen {
             Item::Rewind => st.rewind_seconds = [0, 5, 10, 30][i.min(3)],
             Item::RunAhead => st.run_ahead = i.min(2) as u8,
             Item::Resume => st.resume = [ResumeMode::Ask, ResumeMode::Always, ResumeMode::Off][i.min(2)],
+            Item::Controller => st.controller = [Controller::TwoButton, Controller::SixButton][i.min(1)],
             Item::Device => {
                 if i == 0 {
                     st.audio_device = None;
@@ -1052,7 +1057,16 @@ impl SettingsScreen {
         // the pad with its callouts; the line art shrinks until the right-hand callouts (keycap
         // pair, label) fit the column, and narrow pages stack each pad keycap under its keyboard
         // keycap
-        let right: [(u16, &str); 4] = [(bit("I"), "I"), (bit("II"), "II"), (bit("RUN"), "RUN"), (bit("SELECT"), "SELECT")];
+        let right: [(u16, &str); 8] = [
+            (bit("I"), "I"),
+            (bit("II"), "II"),
+            (bit("RUN"), "RUN"),
+            (bit("SELECT"), "SELECT"),
+            (bit("III"), "III (6-button)"),
+            (bit("IV"), "IV (6-button)"),
+            (bit("V"), "V (6-button)"),
+            (bit("VI"), "VI (6-button)"),
+        ];
         let label = Style::interface_bold(f::INTERFACE_BODY).color(pal.fg);
         let budget = right.iter().map(|(b, name)| self.pair_width(cv, ctx, *b, false) + 8.0 + cv.measure(name, &label)).fold(0.0, f32::max);
         let s = ((cw - budget) / 378.0).clamp(0.5, 1.0);
@@ -1061,7 +1075,7 @@ impl SettingsScreen {
         draw_figure(cv, &self.figure, x0, dy, s);
         let ry = |v: f32| dy + v * s;
         let pitch = if stacked { 50.0 } else { 24.0 };
-        let mut right_y = [92.0, 128.0, 164.0, 200.0].map(ry);
+        let mut right_y = [92.0, 128.0, 164.0, 200.0, 236.0, 272.0, 308.0, 344.0].map(ry);
         right_y[0] = right_y[0].max(y);
         for i in 1..right_y.len() {
             right_y[i] = right_y[i].max(right_y[i - 1] + pitch);
@@ -1274,7 +1288,20 @@ impl SettingsScreen {
         if self.is_focus(Item::AddFolder) {
             self.focus_rect = Some((0, R { x: fx, y: y1 - 2.0, w: fw, h: 26.0 }));
         }
-        y1 + 46.0
+        let mut y = y1 + 46.0;
+        y += page_title(cv, x, y, "Controller") - 4.0;
+        y = self.option_item(
+            cv,
+            ctx,
+            Item::Controller,
+            2,
+            "Controller",
+            "What port 1 holds. The Avenue Pad 6 adds III to VI, for games like Street Fighter II' CE; older games can misread it.",
+            r,
+            y,
+            0,
+        );
+        y + 12.0
     }
 
     fn page_sound_timing(&mut self, cv: &mut Canvas, ctx: &SettingsCtx, r: R) -> f32 {
@@ -1285,7 +1312,7 @@ impl SettingsScreen {
             cv,
             ctx,
             Item::Device,
-            2,
+            3,
             "Audio device",
             "Where the sound goes. Default follows the system's choice.",
             r,
@@ -1296,7 +1323,7 @@ impl SettingsScreen {
             cv,
             ctx,
             Item::Audio,
-            3,
+            4,
             "Audio",
             "On plays sound. Muted keeps the device open but plays silence. Off opens no device.",
             r,
@@ -1307,7 +1334,7 @@ impl SettingsScreen {
             cv,
             ctx,
             Item::Pacing,
-            4,
+            5,
             "Pacing",
             "Audio-clocked keeps sound and picture in step; wall clock ignores the sound buffer.",
             r,
@@ -1318,12 +1345,12 @@ impl SettingsScreen {
             "Normally the sound sets the pace. {} switches fast forward on and off; it runs up to this speed.",
             key_name(ctx.hotkeys.fast_forward)
         );
-        y = self.option_item(cv, ctx, Item::FfLimit, 5, "Fast-forward limit", &ff_desc, r, y, 1);
+        y = self.option_item(cv, ctx, Item::FfLimit, 6, "Fast-forward limit", &ff_desc, r, y, 1);
         y = self.option_item(
             cv,
             ctx,
             Item::RunAhead,
-            6,
+            7,
             "Run-ahead",
             "Shows the game a frame or two ahead, so it answers your buttons sooner. Costs CPU.",
             r,
@@ -1475,13 +1502,13 @@ mod tests {
             scr.update(&act(Action::Up), &mut ctx);
         }
         assert_eq!(scr.focus[0], 0, "clamped at the top");
-        // left page first (8 buttons x keyboard + pad, fast-forward, 10 emulator keys), then the
+        // left page first (12 buttons x keyboard + pad, fast-forward, 10 emulator keys), then the
         // right page
         let items = scr.items(&ctx);
-        assert_eq!(items.len(), 16 + 1 + 10 + 3);
-        assert_eq!(items[27], Item::Picture);
-        assert_eq!(&items[28..], &[Item::Fit, Item::Volume]);
-        for _ in 0..27 {
+        assert_eq!(items.len(), 24 + 1 + 10 + 3);
+        assert_eq!(items[35], Item::Picture);
+        assert_eq!(&items[36..], &[Item::Fit, Item::Volume]);
+        for _ in 0..35 {
             scr.update(&act(Action::Down), &mut ctx);
         }
         assert_eq!(scr.current_item(&ctx), Some(Item::Picture));
@@ -1492,7 +1519,7 @@ mod tests {
         scr.update(&act(Action::NextPage), &mut ctx);
         assert_eq!(scr.spread(), 1);
         assert_eq!(scr.current_item(&ctx), Some(Item::AddFolder), "no folders yet");
-        assert_eq!(&scr.items(&ctx)[..2], &[Item::AddFolder, Item::Device], "Sound & timing follows the folders");
+        assert_eq!(&scr.items(&ctx)[..3], &[Item::AddFolder, Item::Controller, Item::Device], "the Controller section follows the folders");
         scr.update(&act(Action::NextPage), &mut ctx);
         assert_eq!(scr.spread(), 2);
         scr.update(&act(Action::NextPage), &mut ctx);
@@ -1636,6 +1663,20 @@ mod tests {
         scr.update(&act(Action::Down), &mut ctx);
         scr.update(&act(Action::Right), &mut ctx);
         assert_eq!(ctx.settings.resume, ResumeMode::Always);
+    }
+
+    #[test]
+    fn the_controller_choice() {
+        let mut fx = Fix::new();
+        let mut scr = SettingsScreen::new();
+        let mut ctx = fx.ctx();
+        scr.update(&act(Action::NextPage), &mut ctx);
+        assert_eq!(ctx.settings.controller, Controller::TwoButton, "the default");
+        assert_eq!(option_labels(Item::Controller, &ctx), vec!["2-button pad", "Avenue Pad 6"]);
+        goto(&mut scr, &mut fx, Item::Controller);
+        let mut ctx = fx.ctx();
+        assert_eq!(scr.update(&act(Action::Right), &mut ctx), SettingsOutcome::Changed);
+        assert_eq!(ctx.settings.controller, Controller::SixButton);
     }
 
     #[test]

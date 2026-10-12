@@ -126,6 +126,12 @@ impl Console {
         self.pce.bus.vce.lines_per_frame()
     }
 
+    /// Plugs the Avenue Pad 6 (true) or the two-button pad into port 1: a host input, kept across
+    /// resets and state loads.
+    pub fn set_six_button(&mut self, on: bool) {
+        self.pce.bus.six_button = on;
+    }
+
     /// The buttons held (pad 1, `input::PCE_BUTTONS` order).
     pub fn set_buttons(&mut self, mask: u16) {
         self.buttons = mask & crate::input::ALL;
@@ -136,6 +142,7 @@ impl Console {
     /// host's buttons stay.
     pub fn reset(&mut self) -> Result<()> {
         let mut pce = kiwi_test::open(&self.image)?;
+        pce.bus.six_button = self.pce.bus.six_button;
         pce.bus.bram.clone_from(&self.pce.bus.bram);
         pce.bus.bram_dirty = self.pce.bus.bram_dirty;
         self.pce = pce;
@@ -164,7 +171,9 @@ impl Console {
     pub fn load_state_keep_picture(&mut self, data: &[u8]) -> Result<(), String> {
         let bram = self.pce.bus.bram.clone();
         let dirty = self.pce.bus.bram_dirty;
+        let six = self.pce.bus.six_button;
         self.pce.load_state(data)?;
+        self.pce.bus.six_button = six;
         self.pce.bus.bram = bram;
         self.pce.bus.bram_dirty = dirty;
         self.pce.set_buttons(self.buttons);

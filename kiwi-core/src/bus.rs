@@ -49,6 +49,11 @@ pub mod pad {
     pub const LEFT: u16 = 1 << 5;
     pub const UP: u16 = 1 << 6;
     pub const DOWN: u16 = 1 << 7;
+    /// The Avenue Pad 6's extra buttons, on CORE-ABI's X, Y, L and R bits.
+    pub const VI: u16 = 1 << 8;
+    pub const V: u16 = 1 << 9;
+    pub const III: u16 = 1 << 10;
+    pub const IV: u16 = 1 << 11;
 }
 
 #[derive(Clone, Default)]
@@ -83,6 +88,11 @@ pub struct Bus {
     pub tiq: bool,
     /// Pad port: the select line (bit 0) and the clear line (bit 1) last written to $1000.
     pub pad_port: u8,
+    /// An Avenue Pad 6 is plugged in (a host setting: older games misread it, pcedocs pce_io).
+    pub six_button: bool,
+    /// The Avenue Pad 6 is sending its second set: no directions (all four read pressed) and III,
+    /// IV, V, VI in the button nibble.
+    pub six_set: bool,
     /// Buttons held (the [`pad`] bits).
     pub buttons: u16,
     /// Port $1000 bit 6 reads 0 on a TurboGrafx-16 (US) and 1 on a PC Engine (Japan). The pcedocs
@@ -131,6 +141,8 @@ impl Bus {
             irq_disable: 0,
             tiq: false,
             pad_port: 0,
+            six_button: false,
+            six_set: false,
             buttons: 0,
             us_region: false,
             card_page: 0,
@@ -153,6 +165,9 @@ impl Bus {
         let b = self.buttons;
         let held = if self.pad_port & 2 != 0 {
             0x0F
+        } else if self.six_button && self.six_set {
+            let bit = |m: u16, n: u8| if b & m != 0 { 1 << n } else { 0 };
+            if self.pad_port & 1 != 0 { 0x0F } else { bit(pad::III, 0) | bit(pad::IV, 1) | bit(pad::V, 2) | bit(pad::VI, 3) }
         } else if self.pad_port & 1 != 0 {
             let bit = |m: u16, n: u8| if b & m != 0 { 1 << n } else { 0 };
             bit(pad::UP, 0) | bit(pad::RIGHT, 1) | bit(pad::DOWN, 2) | bit(pad::LEFT, 3)
@@ -213,6 +228,10 @@ impl Bus {
             }
             4 => {
                 self.io_latch = v;
+                // the Avenue Pad 6 swaps its button sets each time a poll starts (CLR rising)
+                if self.six_button && v & 2 != 0 && self.pad_port & 2 == 0 {
+                    self.six_set = !self.six_set;
+                }
                 self.pad_port = v & 3;
             }
             5 => {
@@ -336,6 +355,32 @@ mod tests {
     const BRAM: u32 = 0xF7 << 13;
     const LOCK: u32 = (0xFF << 13) | 0x1803;
     const UNLOCK: u32 = (0xFF << 13) | 0x1807;
+
+    /// One poll as games make it: CLR high then low (the set switch), then SEL 1 for the
+    /// directions, SEL 0 for the buttons. Returns the two nibbles as read (active low).
+    fn poll(b: &mut Bus) -> (u8, u8) {
+        let pad = (0xFF << 13) | 0x1000;
+        b.write(pad, 0x03);
+        b.write(pad, 0x01);
+        let dirs = b.read(pad) & 0x0F;
+        b.write(pad, 0x00);
+        (dirs, b.read(pad) & 0x0F)
+    }
+
+    #[test]
+    fn the_avenue_pad_6_alternates_its_sets() {
+        let mut b = Bus::new(None);
+        b.buttons = pad::UP | pad::I | pad::III | pad::VI;
+        // the 2-button pad: every poll the same, the extra buttons unseen
+        assert_eq!(poll(&mut b), (0x0E, 0x0E));
+        assert_eq!(poll(&mut b), (0x0E, 0x0E));
+        b.six_button = true;
+        let (a, c) = (poll(&mut b), poll(&mut b));
+        let (normal, extra) = if a.0 == 0 { (c, a) } else { (a, c) };
+        assert_eq!(normal, (0x0E, 0x0E), "UP; I");
+        assert_eq!(extra, (0x00, 0x06), "all four directions low marks the set; III (bit 0) and VI (bit 3)");
+        assert_ne!(poll(&mut b), poll(&mut b), "and they alternate");
+    }
 
     #[test]
     fn bram_locks() {

@@ -113,6 +113,18 @@ pub enum AudioMode {
     Off,
 }
 
+/// What is plugged into port 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Controller {
+    /// The two-button pad every game knows.
+    #[default]
+    TwoButton,
+    /// NEC's Avenue Pad 6 (III-VI): for the games made for it (Street Fighter II' CE); older games
+    /// can misread it.
+    SixButton,
+}
+
 /// The library's tabs: one system, so one tab of every game.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -275,6 +287,8 @@ pub struct Settings {
     pub resume: ResumeMode,
     /// The library tab last shown.
     pub library_tab: LibraryTab,
+    /// The pad in port 1.
+    pub controller: Controller,
     /// Remembered window size.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<(u32, u32)>,
@@ -305,6 +319,7 @@ impl Default for Settings {
             run_ahead: 0,
             resume: ResumeMode::Ask,
             library_tab: LibraryTab::All,
+            controller: Controller::TwoButton,
             window: None,
             extra: Hidden::default(),
             cli: Hidden::default(),
@@ -313,7 +328,7 @@ impl Default for Settings {
 }
 
 /// Every key this version writes.
-const KNOWN_KEYS: [&str; 17] = [
+const KNOWN_KEYS: [&str; 18] = [
     "picture",
     "screen",
     "ff_limit",
@@ -330,6 +345,7 @@ const KNOWN_KEYS: [&str; 17] = [
     "run_ahead",
     "resume",
     "library_tab",
+    "controller",
     "window",
 ];
 
@@ -368,6 +384,7 @@ impl Settings {
         field!(run_ahead);
         field!(resume);
         field!(library_tab);
+        field!(controller);
         field!(window);
         s.volume = s.volume.min(10);
         s.autosave_frames = s.autosave_frames.max(1);
@@ -586,11 +603,11 @@ mod tests {
         let km = s.to_keymap();
         assert_eq!(km.key_for(bit("I")), Key::C);
         assert_eq!(km.key_for(bit("II")), Key::Z, "unnamed buttons keep their default");
-        assert_eq!(s.keymap.0.len(), 8, "gaps are filled");
+        assert_eq!(s.keymap.0.len(), 12, "gaps are filled");
         let pm = s.to_padmap();
         assert_eq!(pm.button_for(bit("II")), Button::West);
         assert_eq!(pm.button_for(bit("SELECT")), Button::Select, "a name that is no pad button keeps the default");
-        assert_eq!(s.gamepad.0.len(), 8, "gaps are filled");
+        assert_eq!(s.gamepad.0.len(), 12, "gaps are filled");
         std::fs::write(&p, "volume = 99\n").unwrap();
         assert_eq!(Settings::load(&p).volume, 10, "clamped");
         std::fs::write(&p, "this is [not toml").unwrap();

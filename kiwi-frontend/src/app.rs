@@ -20,7 +20,7 @@ use crate::screens::game::{GameScreen, Mode, Outcome, View};
 use crate::screens::library::{LibraryOutcome, LibraryScreen};
 use crate::screens::settings::{SettingsCtx, SettingsOutcome, SettingsScreen};
 use crate::screens::states::{StatesCtx, StatesOutcome, StatesScreen};
-use crate::settings::{AudioMode, PictureSize, ResumeMode, Settings};
+use crate::settings::{AudioMode, Controller, PictureSize, ResumeMode, Settings};
 use crate::slots::{self, SlotSet};
 use crate::ui::fmt::frames_to_secs;
 use crate::ui::input::{KeyMap, PadMap, UiInput};
@@ -675,6 +675,7 @@ impl App {
     pub fn start_game(&mut self, rom: &Path, offer_resume: bool) -> Result<()> {
         let bram = crate::glue::bram_path(&self.bram_dir, rom);
         let mut s = Session::new(rom, bram, self.settings.audio, self.settings.audio_device.as_deref(), self.settings.volume)?;
+        s.console.set_six_button(self.settings.controller == Controller::SixButton);
         s.autosave_frames = self.settings.autosave_frames;
         s.run_ahead = self.settings.run_ahead;
         s.set_rewind_seconds(self.settings.rewind_seconds);
@@ -742,6 +743,7 @@ impl App {
         };
         self.ff_limit = self.settings.ff_limit.factor();
         if let Some(s) = self.session.as_mut() {
+            s.console.set_six_button(self.settings.controller == Controller::SixButton);
             s.autosave_frames = self.settings.autosave_frames;
             s.run_ahead = self.settings.run_ahead;
             s.set_rewind_seconds(self.settings.rewind_seconds);

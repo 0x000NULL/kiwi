@@ -1,9 +1,10 @@
 //! Keyboard (minifb) and gamepad (gilrs) -> pad 1's button mask; the gamepads themselves are
 //! `basket_app::pads` (one port, `Ports::Assigned`).
 //!
-//! [`PCE_BUTTONS`] describes the pad's eight buttons to the generic input code in kiwi-core's
-//! bit order (`kiwi_core::bus::pad`, CORE-ABI v1.3's 12-bit mask: I II SELECT RUN RIGHT LEFT UP
-//! DOWN, bit 0 to 7). The live layouts are `ui::input::KeyMap` and `ui::input::PadMap`; the tables
+//! [`PCE_BUTTONS`] describes the pad's buttons to the generic input code in kiwi-core's bit order
+//! (`kiwi_core::bus::pad`, CORE-ABI v1.3's 12-bit mask: I II SELECT RUN RIGHT LEFT UP DOWN, bits
+//! 0 to 7, then the Avenue Pad 6's VI V III IV on R L X Y, bits 8 to 11; they reach the game only
+//! with Settings › Controller on the 6-button pad). The live layouts are `ui::input::KeyMap` and `ui::input::PadMap`; the tables
 //! here are their defaults. The pad has no shoulder buttons: the menus page with SELECT and RUN, as
 //! Crabapple's and Olive's do.
 
@@ -20,19 +21,23 @@ pub const RIGHT: u16 = pad::RIGHT;
 pub const LEFT: u16 = pad::LEFT;
 pub const UP: u16 = pad::UP;
 pub const DOWN: u16 = pad::DOWN;
+pub const VI: u16 = pad::VI;
+pub const V: u16 = pad::V;
+pub const III: u16 = pad::III;
+pub const IV: u16 = pad::IV;
 
 /// Every button bit.
-pub const ALL: u16 = 0x00FF;
+pub const ALL: u16 = 0x0FFF;
 
 /// The names kiwi-test's input scripts use (`kiwi_test::button_bit`), in bit order.
-pub const NAMES: [&str; 8] = ["I", "II", "SELECT", "RUN", "RIGHT", "LEFT", "UP", "DOWN"];
+pub const NAMES: [&str; 12] = ["I", "II", "SELECT", "RUN", "RIGHT", "LEFT", "UP", "DOWN", "VI", "V", "III", "IV"];
 
 /// The pad's buttons, ordered as the mask's bits, and the ones the menus use: I confirms (the
 /// right-hand button, where the Fruit Basket's A sits), II backs out, SELECT and RUN turn pages,
 /// RUN starts.
 pub const PCE_BUTTONS: ButtonSet = ButtonSet {
     names: &NAMES,
-    bits: &[I, II, SELECT, RUN, RIGHT, LEFT, UP, DOWN],
+    bits: &[I, II, SELECT, RUN, RIGHT, LEFT, UP, DOWN, VI, V, III, IV],
     roles: MenuRoles { up: UP, down: DOWN, left: LEFT, right: RIGHT, confirm: I, back: II, prev_page: SELECT, next_page: RUN, start: RUN },
 };
 
@@ -50,7 +55,7 @@ pub fn default_padmap() -> PadMap {
 }
 
 /// Default keyboard layout: X = I (confirm), Z = II (back), Right Shift = SELECT, Enter = RUN,
-/// arrows.
+/// arrows; the Avenue Pad 6's III IV V VI on A S D C.
 pub const KEYBOARD_MAP: &[(Key, u16)] = &[
     (Key::X, I),
     (Key::Z, II),
@@ -60,10 +65,15 @@ pub const KEYBOARD_MAP: &[(Key, u16)] = &[
     (Key::Left, LEFT),
     (Key::Up, UP),
     (Key::Down, DOWN),
+    (Key::C, VI),
+    (Key::D, V),
+    (Key::A, III),
+    (Key::S, IV),
 ];
 
 /// Default gamepad layout: I on the bottom face button, II on the right one (the Fruit Basket's
-/// A and B), Select, Start = RUN, the D-pad.
+/// A and B), Select, Start = RUN, the D-pad; the Avenue Pad 6's III on the left face button, IV
+/// on the top one, V and VI on the bumpers.
 pub const GAMEPAD_MAP: &[(Button, u16)] = &[
     (Button::South, I),
     (Button::East, II),
@@ -73,6 +83,10 @@ pub const GAMEPAD_MAP: &[(Button, u16)] = &[
     (Button::DPadLeft, LEFT),
     (Button::DPadUp, UP),
     (Button::DPadDown, DOWN),
+    (Button::RightTrigger, VI),
+    (Button::LeftTrigger, V),
+    (Button::West, III),
+    (Button::North, IV),
 ];
 
 /// How long SELECT+RUN must be held to open the pause menu from a pad.

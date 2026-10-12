@@ -232,9 +232,10 @@ impl InputScript {
     }
 }
 
-/// The pad's buttons by name: I, II, SELECT, RUN, UP, DOWN, LEFT, RIGHT (kiwi_core::pad).
+/// The pad's buttons by name: I, II, SELECT, RUN, UP, DOWN, LEFT, RIGHT, and the Avenue Pad 6's
+/// III, IV, V, VI (kiwi_core::pad).
 pub fn button_bit(name: &str) -> Option<u16> {
-    const NAMES: [(&str, u16); 8] = [
+    const NAMES: [(&str, u16); 12] = [
         ("I", pad::I),
         ("II", pad::II),
         ("SELECT", pad::SELECT),
@@ -243,6 +244,10 @@ pub fn button_bit(name: &str) -> Option<u16> {
         ("DOWN", pad::DOWN),
         ("LEFT", pad::LEFT),
         ("RIGHT", pad::RIGHT),
+        ("III", pad::III),
+        ("IV", pad::IV),
+        ("V", pad::V),
+        ("VI", pad::VI),
     ];
     NAMES.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|&(_, b)| b)
 }
