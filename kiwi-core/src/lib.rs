@@ -41,6 +41,8 @@ pub const DEFAULT_LINES: u32 = 240;
 pub struct Pce {
     pub cpu: Cpu,
     pub bus: Bus,
+    /// Frames run since power-on.
+    pub frame: u64,
 }
 
 impl Pce {
@@ -49,7 +51,7 @@ impl Pce {
         let us_region = card.info.bit_reversed;
         let mut bus = Bus::new(Some(card));
         bus.us_region = us_region;
-        Pce { cpu: Cpu::new(), bus }
+        Pce { cpu: Cpu::new(), bus, frame: 0 }
     }
 
     /// Loads a `.pce` image and powers on.
@@ -69,6 +71,7 @@ impl Pce {
         while !self.bus.frame_done {
             self.cpu.step(&mut self.bus);
         }
+        self.frame += 1;
     }
 
     /// The buttons held ([`pad`] bits).

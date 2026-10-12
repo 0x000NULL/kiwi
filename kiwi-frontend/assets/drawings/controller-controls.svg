@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="504" height="300" viewBox="0 0 504 300" fill="none" stroke="#1A1A1A" stroke-width="1.5">
+  <!-- Settings > Controls: the PC Engine's two-button pad, drawn like a manual (no logos, no
+       marks). Leader lines end at x=126 (left callouts, right-aligned keycaps end there) and
+       x=378 (right callouts start there). Callout rows, top y of each 22px keycap row: left
+       D-pad 124 (label) / 146 (keys); right I 92, II 128, RUN 164, SELECT 200. The two turbo
+       switches above I and II are drawn but have no callout (the frontend does not emulate
+       turbo). Red dots mark the button each leader points at. -->
+  <path d="M176 82L328 82C356 82 370 104 370 140C370 176 356 198 328 198L176 198C148 198 134 176 134 140C134 104 148 82 176 82Z" fill="#F4EFE3"/>
+  <path d="M170 116h16v14h14v20h-14v14h-16v-14h-14v-20h14z" fill="#E7E0CF"/>
+  <rect x="300" y="104" width="12" height="18" rx="2" fill="#E7E0CF"/><rect x="302" y="106" width="8" height="7" stroke-width="1"/>
+  <rect x="330" y="104" width="12" height="18" rx="2" fill="#E7E0CF"/><rect x="332" y="106" width="8" height="7" stroke-width="1"/>
+  <circle cx="306" cy="146" r="12"/>
+  <circle cx="336" cy="146" r="12"/>
+  <rect x="222" y="160" width="22" height="8" rx="4"/>
+  <rect x="258" y="160" width="22" height="8" rx="4"/>
+  <g stroke-width="1">
+    <path d="M166 132 L126 157"/>
+    <path d="M344 138 L378 103"/><path d="M306 156 L378 139"/>
+    <path d="M276 166 L378 175"/><path d="M233 168 L378 211"/>
+  </g>
+  <g fill="#C8322A" stroke="none">
+    <circle cx="166" cy="132" r="2.6"/>
+    <circle cx="344" cy="138" r="2.6"/><circle cx="306" cy="156" r="2.6"/>
+    <circle cx="276" cy="166" r="2.6"/><circle cx="233" cy="168" r="2.6"/>
+  </g>
+</svg>

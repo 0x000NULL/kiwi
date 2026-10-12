@@ -103,6 +103,17 @@ Japan; `kiwi-test --region us|jp` overrides it.
 - Burst mode (BB = SB = 0): the display shows colour $100 (H7-6).
 - The 3-bit colour levels are a linear ramp (n * 255 / 7).
 
+## Picture shape (M3)
+
+The game window shows the frame at its own size with each dot at its dot clock's pixel aspect: a
+dot is `divider x 2/7` of a line wide (8/7 at 256 dots, master/4; 6/7 at 341, master/3; 4/7 at
+512, master/2). That is NTSC's square-pixel rate (135/11 MHz for 480 lines, half for 240) over
+the dot rate, with the master clock 6 x 315/88 MHz. Every dot clock spans the same 1024 master
+clocks of the line, so all three give one shape, about 292.6 x 240: a television's 4:3 with the
+picture inside its overscan, not stretched to the edges. Integer scaling steps the lines (2x of
+240 lines is 585 x 480); Fill keeps the shape. Slot pictures, thumbnails and library art are a
+fixed 4:3 256 x 192 copy (box-averaged), as in every Fruit Basket app.
+
 ## Backup RAM (M3)
 
 The 2 KB backup RAM of the Tennokoe 2 / TurboBooster Plus / CD unit sits at bank $F7
