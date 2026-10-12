@@ -94,3 +94,31 @@ fn exit_titles() {
     }
     assert!(bad.is_empty(), "checkpoints differ:\n{}", bad.join("\n"));
 }
+
+/// Neutopia's File Cabinet in the backup RAM (COMPAT "Backup RAM"): on blank BRAM the game
+/// initializes it (the `HUBM` header); after a reboot with that BRAM, opening the cabinet reads it
+/// without initializing again.
+#[test]
+fn neutopia_bram_survives_reboot() {
+    let Some(dir) = kiwi_test::roms_dir() else {
+        eprintln!("KIWI_ROMS unset: skipped");
+        return;
+    };
+    let path = dir.join("Neutopia (USA).pce");
+    let inputs = kiwi_test::workspace().join("tests/inputs");
+    let init = kiwi_test::InputScript::load(&inputs.join("neutopia-bram-init.toml")).unwrap();
+    let open_cabinet = kiwi_test::InputScript::load(&inputs.join("neutopia-file-cabinet.toml")).unwrap();
+
+    let mut pce = kiwi_test::open(&path).unwrap();
+    kiwi_test::run_with_input(&mut pce, &init, 1300, |_, _| {}).unwrap();
+    assert!(pce.take_bram_dirty(), "the game wrote the BRAM");
+    let bram = pce.bram().to_vec();
+    assert_eq!(&bram[..4], b"HUBM", "the File Cabinet's header");
+
+    let mut pce = kiwi_test::open(&path).unwrap();
+    pce.load_bram(&bram);
+    kiwi_test::run_with_input(&mut pce, &open_cabinet, 1300, |_, _| {}).unwrap();
+    // The game's presence probe writes $AA to the first byte and restores it, so the dirty flag
+    // is set; the content is what must survive.
+    assert_eq!(pce.bram(), &bram[..], "after the reboot the cabinet is read, not initialized again");
+}

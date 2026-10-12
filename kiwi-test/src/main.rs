@@ -34,6 +34,12 @@ struct Args {
     /// Port $1000 bit 6: us or jp (default: from the file name, else the image).
     #[arg(long)]
     region: Option<String>,
+    /// Load the backup RAM from this file first (a battery save).
+    #[arg(long)]
+    bram_in: Option<PathBuf>,
+    /// Write the backup RAM to this file at the end.
+    #[arg(long)]
+    bram_out: Option<PathBuf>,
 }
 
 fn run(args: &Args) -> anyhow::Result<bool> {
@@ -43,6 +49,9 @@ fn run(args: &Args) -> anyhow::Result<bool> {
         Some("jp") => pce.set_us_region(false),
         Some(r) => anyhow::bail!("--region {r}: us or jp"),
         None => {}
+    }
+    if let Some(p) = &args.bram_in {
+        pce.load_bram(&std::fs::read(p)?);
     }
     println!("{}", kiwi_test::boot_line(&args.image, &pce));
     if args.boot {
@@ -72,6 +81,9 @@ fn run(args: &Args) -> anyhow::Result<bool> {
     let dt = start.elapsed().as_secs_f64();
     if let Some(p) = &args.png {
         kiwi_test::write_png(&pce, p)?;
+    }
+    if let Some(p) = &args.bram_out {
+        std::fs::write(p, pce.bram())?;
     }
     let hash = format!("{:016x}", kiwi_test::frame_hash(&pce));
     println!("frames={} hash={hash} pc={:04x} ({:.1} fps)", args.frames, pce.cpu.pc, args.frames as f64 / dt.max(1e-9));

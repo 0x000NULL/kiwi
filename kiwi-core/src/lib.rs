@@ -101,6 +101,24 @@ impl Pce {
     pub fn ram(&self) -> &[u8; 0x2000] {
         &self.bus.ram
     }
+
+    /// The backup RAM (2 KB), the battery save.
+    pub fn bram(&self) -> &[u8] {
+        &self.bus.bram
+    }
+
+    /// Loads a battery save (shorter data fills from the start; the rest stays).
+    pub fn load_bram(&mut self, data: &[u8]) {
+        let n = data.len().min(bus::BRAM_SIZE);
+        self.bus.bram[..n].copy_from_slice(&data[..n]);
+        self.bus.bram_dirty = false;
+    }
+
+    /// True once if the BRAM was written since the last call (a game's probe can leave it as it
+    /// was; the frontend compares before writing the save).
+    pub fn take_bram_dirty(&mut self) -> bool {
+        std::mem::take(&mut self.bus.bram_dirty)
+    }
 }
 
 #[cfg(feature = "savestate")]

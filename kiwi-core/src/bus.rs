@@ -3,10 +3,15 @@
 //!
 //! Physical map (HuC6280 Hardware Manual HB-9, HB-24):
 //! - $000000-$0FFFFF (banks $00-$7F): the HuCard;
+//! - $1EE000-$1EE7FF (bank $F7): 2 KB of backup RAM (BRAM), the Tennokoe 2 / TurboBooster
+//!   Plus / CD unit's, readable and writable only while unlocked: a write to $1807 unlocks it,
+//!   a read of $1803 locks it again (pcedocs pce_io "Extensions for the CD-ROM
+//!   system"); locked, it reads $FF and ignores writes;
 //! - $1F0000-$1F7FFF (banks $F8-$FB): the 8 KB work RAM, mirrored;
 //! - $1FE000-$1FFFFF (bank $FF): I/O, decoded in 1 KB blocks: the VDC ($0000), the VCE
 //!   ($0400), the PSG ($0800), the timer ($0C00), the pad port ($1000), the interrupt
-//!   controller ($1400). The CD-ROM block ($1800) and the rest read as $FF.
+//!   controller ($1400). Of the CD-ROM block ($1800), only the BRAM lock ($1803, $1807); the
+//!   rest reads as $FF.
 //!
 //! Time: the master clock is 21.477 MHz; the CPU runs at master / 3 after CSH and master / 12
 //! after CSL. A scan line is 1365 master clocks and a frame 262 lines (263 with VCE CR bit 2).
@@ -29,6 +34,8 @@ pub const TIMER_CLOCKS: u32 = 3 * 1024;
 pub const MAX_WIDTH: usize = 512;
 /// The most lines a frame can have (VCE CR bit 2).
 pub const MAX_LINES: usize = 263;
+/// The backup RAM's size.
+pub const BRAM_SIZE: usize = 0x800;
 
 /// The pad's buttons, numbered as the Fruit Basket apps' 12-bit input mask (CORE-ABI "Input
 /// mask": A B Select Start Right Left Up Down R L X Y): I on A, II on B, Run on Start; the
@@ -61,6 +68,11 @@ pub struct Bus {
     pub card: Option<Card>,
     #[cfg_attr(feature = "savestate", serde(with = "crate::serde_big"))]
     pub ram: [u8; 0x2000],
+    /// The backup RAM (2 KB), saved by the frontends as the game's battery save.
+    pub bram: Vec<u8>,
+    pub bram_unlocked: bool,
+    /// BRAM written since the frontend last saved it.
+    pub bram_dirty: bool,
     pub vdc: Vdc,
     pub vce: Vce,
     pub psg: Psg,
@@ -106,6 +118,9 @@ impl Bus {
         Bus {
             card,
             ram: [0; 0x2000],
+            bram: vec![0; BRAM_SIZE],
+            bram_unlocked: false,
+            bram_dirty: false,
             vdc: Vdc::default(),
             vce: Vce::default(),
             psg: Psg::default(),
@@ -157,6 +172,12 @@ impl Bus {
                 3 => (self.io_latch & 0xF8) | self.irq_request(),
                 _ => self.io_latch,
             },
+            6 => {
+                if off & 0x0F == 0x03 {
+                    self.bram_unlocked = false;
+                }
+                return 0xFF;
+            }
             _ => return 0xFF,
         };
         self.io_latch = v;
@@ -197,6 +218,7 @@ impl Bus {
                     _ => {}
                 }
             }
+            6 if off & 0x0F == 0x07 => self.bram_unlocked = true,
             _ => {}
         }
     }
@@ -248,6 +270,7 @@ impl CpuBus for Bus {
     fn read(&mut self, addr: u32) -> u8 {
         match addr >> 13 {
             0x00..=0x7F => self.card.as_ref().map_or(0xFF, |c| c.read(addr)),
+            0xF7 if self.bram_unlocked => self.bram[addr as usize & (BRAM_SIZE - 1)],
             0xF8..=0xFB => self.ram[addr as usize & 0x1FFF],
             0xFF => self.io_read(addr),
             _ => 0xFF,
@@ -256,6 +279,13 @@ impl CpuBus for Bus {
 
     fn write(&mut self, addr: u32, v: u8) {
         match addr >> 13 {
+            0xF7 if self.bram_unlocked => {
+                let a = addr as usize & (BRAM_SIZE - 1);
+                if self.bram[a] != v {
+                    self.bram[a] = v;
+                    self.bram_dirty = true;
+                }
+            }
             0xF8..=0xFB => self.ram[addr as usize & 0x1FFF] = v,
             0xFF => self.io_write(addr, v),
             _ => {}
@@ -287,5 +317,33 @@ impl CpuBus for Bus {
 
     fn set_fast(&mut self, fast: bool) {
         self.fast = fast;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cpu::CpuBus;
+
+    const BRAM: u32 = 0xF7 << 13;
+    const LOCK: u32 = (0xFF << 13) | 0x1803;
+    const UNLOCK: u32 = (0xFF << 13) | 0x1807;
+
+    #[test]
+    fn bram_locks() {
+        let mut b = Bus::new(None);
+        b.write(BRAM, 0xAA);
+        assert_eq!(b.read(BRAM), 0xFF, "locked: reads $FF, ignores writes");
+        assert!(!b.bram_dirty);
+        b.write(UNLOCK - 1, 0x80);
+        assert_eq!(b.read(BRAM), 0xFF, "only $1807 unlocks");
+        b.write(UNLOCK, 0x48);
+        assert_eq!(b.read(BRAM), 0x00);
+        b.write(BRAM + 0x801, 0x48);
+        assert_eq!(b.read(BRAM + 1), 0x48, "2 KB, mirrored in the bank");
+        assert!(b.bram_dirty);
+        b.read(LOCK);
+        assert_eq!(b.read(BRAM + 1), 0xFF);
+        assert_eq!(b.bram[1], 0x48);
     }
 }

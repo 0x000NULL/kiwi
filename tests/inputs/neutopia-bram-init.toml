@@ -1,0 +1,26 @@
+# Neutopia: title, DOWN to CONTINUE, RUN, DOWN to File Cabinet, I; on blank BRAM the game asks
+# to initialize: I (YES) at 1250, I again at 1400 to leave the message.
+[[step]]
+at = 1000
+buttons = ["DOWN"]
+frames = 4
+[[step]]
+at = 1030
+buttons = ["RUN"]
+frames = 4
+[[step]]
+at = 1120
+buttons = ["DOWN"]
+frames = 4
+[[step]]
+at = 1150
+buttons = ["I"]
+frames = 4
+[[step]]
+at = 1250
+buttons = ["I"]
+frames = 4
+[[step]]
+at = 1400
+buttons = ["I"]
+frames = 4

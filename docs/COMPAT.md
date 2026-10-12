@@ -103,6 +103,22 @@ Japan; `kiwi-test --region us|jp` overrides it.
 - Burst mode (BB = SB = 0): the display shows colour $100 (H7-6).
 - The 3-bit colour levels are a linear ramp (n * 255 / 7).
 
+## Backup RAM (M3)
+
+The 2 KB backup RAM of the Tennokoe 2 / TurboBooster Plus / CD unit sits at bank $F7
+($1EE000-$1EE7FF, mirrored in the bank) and is always present: a HuCard-only machine with one
+attached is the case the battery-saving cards were written for. pcedocs pce_io gives the lock:
+any write to $1807 enables it, a read of $1803 disables it; disabled, it reads $FF and ignores
+writes. (Neutopia writes $48, $75, $80 to $1807; the docs give no meaning to the values, so Kiwi
+does not check them.) The frontends keep it as the card's battery save. Kiwi does not format it:
+the game does (Neutopia writes the `HUBM` header when the player initializes the File Cabinet).
+
+Neutopia (compat.rs `neutopia_bram_survives_reboot`, tests/inputs/neutopia-*.toml): CONTINUE, File Cabinet on blank BRAM
+asks to initialize; after YES the BRAM starts `HUBM`, and after a reboot with that BRAM the
+cabinet opens ("There is no file.") and leaves it as it was. `kiwi-test --bram-in/--bram-out`
+does the same by hand.
+A save into a slot needs a sage's password point in the game, so that half is in the hand-play.
+
 ## Timer ROM tolerance
 
 timer.pce check 8 (ten interrupts at reload 0) accepts 480-519 polls around the 499 derived from

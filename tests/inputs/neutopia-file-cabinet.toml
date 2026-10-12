@@ -1,0 +1,17 @@
+# Neutopia: title, DOWN to CONTINUE, RUN, DOWN to File Cabinet, I.
+[[step]]
+at = 1000
+buttons = ["DOWN"]
+frames = 4
+[[step]]
+at = 1030
+buttons = ["RUN"]
+frames = 4
+[[step]]
+at = 1120
+buttons = ["DOWN"]
+frames = 4
+[[step]]
+at = 1150
+buttons = ["I"]
+frames = 4
