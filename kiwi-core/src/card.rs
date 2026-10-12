@@ -106,7 +106,7 @@ impl Card {
         let banks = len / BANK;
         let mut map = [0u32; CARD_BANKS];
         let third = banks / 3;
-        let split = banks % 3 == 0 && third.is_power_of_two() && banks <= CARD_BANKS;
+        let split = banks.is_multiple_of(3) && third.is_power_of_two() && banks <= CARD_BANKS;
         for (b, m) in map.iter_mut().enumerate() {
             let rom_bank = if split { if b < 0x40 { b % (2 * third) } else { 2 * third + (b - 0x40) % third } } else { b % banks };
             *m = (rom_bank * BANK) as u32;
