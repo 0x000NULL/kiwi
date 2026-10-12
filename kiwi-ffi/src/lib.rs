@@ -64,7 +64,7 @@ pub const SRAM_BYTES: usize = BRAM_SIZE;
 /// Kiwi's state format: magic, version, the card's identity, then the machine.
 pub const STATE_MAGIC: [u8; 4] = *b"KIWI";
 /// Raise whenever the machine's serialized layout changes (kiwi-core states carry no version).
-pub const STATE_VERSION: u32 = 1;
+pub const STATE_VERSION: u32 = 2;
 /// The CORE-ABI mask bits Kiwi reads: I II SELECT RUN, the D-pad, and VI V III IV on R L X Y.
 pub const MASK_BITS: u32 = 0xFFF;
 

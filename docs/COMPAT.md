@@ -4,27 +4,32 @@ Every test ROM and title checked, with its result. Each failure states its cause
 `tests/golden.toml` (test ROMs) and `tests/compat.toml` (titles, with xxh3 frame checkpoints); a
 golden is pinned only after its PNG has been reviewed.
 
-**Summary (2026-10-12, M1):** the HuC6280 passes the 65C02 SingleStepTests on the shared subset
-(all 2,089,975 cases), hand-derived tests of every Hudson instruction and cycle count, and Kiwi's
-own timer ROM. **M0:** the HuCard loader takes `.pce` (and the `.pce` in a `.zip`), strips
-a copier header and turns around raw TurboGrafx-16 dumps. All six exit cards load (sha1-checked,
-plain PC Engine byte order, no header). Kiwi's own `hello.pce` reaches its main loop and draws its
-screen. The commercial cards run but show nothing yet: sprites and the rest of the VDC are M2.
+**Summary (2026-10-12, M7):** the HuC6280 passes the 65C02 SingleStepTests on the shared subset
+(all 2,089,975 cases) and hand-derived tests of every Hudson instruction and cycle count, now
+with pcetech.txt's VDC/VCE access cycle. Kiwi's own ROMs (timer, VDC sprites and background,
+PSG) pass, and their screens are reviewed goldens. All six exit cards load, reach their reviewed
+checkpoints and run their attract modes; Neutopia is played from power-on to a File Cabinet
+save that continues after a reboot; Street Fighter II' CE runs on its 2.5 MB mapper with the
+Avenue Pad 6. What is known to differ from the hardware, and why, is listed under "Known
+differences" at the end; nothing on that list shows in the exit cards' checkpoints.
 
 ## The suite
 
 | Test | Where | Result |
 |---|---|---|
-| CPU, loader, VDC, VCE unit tests | `cargo test -p kiwi-core` | pass |
+| CPU, loader, bus, VDC, VCE, PSG unit tests | `cargo test -p kiwi-core` | pass |
 | `hello.pce` reaches its main loop (result block "KIWI", status 1, VBlank count, the count on screen) | `kiwi-test/tests/own_roms.rs` | pass (M0 exit) |
 | `hello.pce` as a bit-reversed US dump, and with a 512-byte header | `own_roms.rs` | pass |
 | `tests/roms/bin` matches its sources (MANIFEST) | `own_roms.rs`; CI also rebuilds it with the pinned WLA-DX and diffs | pass |
-| exit titles load (sha1, size, reset vector) | `kiwi-test/tests/compat.rs` (`KIWI_ROMS`) | pass |
 | 65C02 SingleStepTests, the shared subset (209 opcodes) | `kiwi-test/tests/singlestep.rs` (1000 per opcode; `KIWI_SST_FULL=1`: all 2,089,975) | pass |
-| every Hudson instruction and behaviour, hand-derived from the manuals | `kiwi-test/tests/hudson.rs` (19 tests, every opcode's cycle count) | pass |
-| `vdc_sprites.pce`: sizes, flips, cells, priority, the 16-cell line limit and OR, collision CR, SATB DMA DS (5 checks + screen golden) | `own_roms.rs`, `golden.rs` | pass (5/5); golden awaiting review |
-| `vdc_bg.pce`: VRAM read back, MAWR/MARR increments, VRAM DMA waiting for VBlank, DV, one RCR interrupt per frame (7 checks); the 64 x 64 map, scroll, RCR split, border (golden) | `own_roms.rs`, `golden.rs` | pass (7/7); golden awaiting review |
-| `timer.pce`: the timer's period at both speeds, reload, TIQ and its acknowledge, stop, the interrupt via $FFFA (8 checks, expected values from HB-14, HB-20 to HB-22) | `own_roms.rs` | pass (8/8; check 8 measured 501 polls for 499 derived) |
+| every Hudson instruction and behaviour, hand-derived from the manuals; pcetech.txt's VDC/VCE access cycle, block-transfer I/O reads, TMA/TAM #$00 | `kiwi-test/tests/hudson.rs` (22 tests, every opcode's cycle count) | pass |
+| `timer.pce`: the timer's period at both speeds, reload, TIQ and its acknowledge, stop, the interrupt via $FFFA (8 checks, expected values from HB-14, HB-20 to HB-22) | `own_roms.rs` | pass (8/8; check 8 measured 501 polls for 499 derived, see "Timer ROM tolerance") |
+| `vdc_sprites.pce`: sizes, flips, cells, priority, the 16-cell line limit and OR, collision CR, SATB DMA DS (5 checks + screen golden) | `own_roms.rs`, `golden.rs` | pass (5/5), golden reviewed |
+| `vdc_bg.pce`: VRAM read back, MAWR/MARR increments, VRAM DMA waiting for VBlank, DV, one RCR interrupt per frame (7 checks); the 64 x 64 map, scroll, RCR split, border (golden) | `own_roms.rs`, `golden.rs` | pass (7/7), golden reviewed |
+| `psg.pce`: every segment's sound against the manual (tone, levels, DDA, noise, LFO) | `own_roms.rs` | pass |
+| exit titles: sha1, size, reset vector; reviewed frame checkpoints | `kiwi-test/tests/compat.rs` (`KIWI_ROMS`) | pass |
+| Neutopia: the backup RAM survives a reboot; a scripted slot save continues after one | `compat.rs` | pass |
+| kiwi-ffi: the CORE-ABI surface and its golden | `kiwi-ffi/tests/abi.rs` | pass |
 
 ## 65C02 SingleStepTests
 
@@ -60,7 +65,19 @@ Decisions where Hudson's manuals are silent, to be checked against test ROMs (M1
 - Interrupts are sampled after every instruction with the I flag as it is then (no 6502-style
   one-instruction delay after CLI); a block transfer completes before an interrupt is taken.
 - Cycle timing is per instruction (Hudson's counts), ticked when the instruction ends; block
-  transfers tick per byte. The speed-dependent VDC/VCE access penalty is M7.
+  transfers tick per byte.
+- Every access to the VDC ($1FE000-$1FE3FF) or the VCE ($1FE400-$1FE7FF), a read, a write or an
+  instruction fetch, takes one more cycle at either speed (pcetech.txt 3., note 3: "regardless of
+  addressing mode"); a block transfer to the VDC's data port takes 7 cycles a byte. ST0/ST1/ST2
+  keep Hudson's 4 cycles: pcetech's note names accesses through the address bus, and whether the
+  immediate stores pay it is not documented (unverified).
+- A block transfer reading the I/O page's $0800-$17FF (PSG, timer, pad, interrupt registers)
+  gets zero and leaves the I/O buffer alone (pcetech.txt 2.: "$0800 through $1400", taken as the
+  whole interrupt block).
+- TMA #$00 returns the last value TAM wrote (with a bit set) or TMA read; TAM #$00 writes nothing
+  (pcetech.txt 2.).
+- TSB/TRB: Hudson (SS-101, SS-102: "Memory bit 7 is saved in the negative flag") and pcetech.txt
+  2. ("N = Bit 7 of result") disagree. Kiwi follows Hudson (N, V from the operand); unverified.
 
 ## Cards
 
@@ -94,37 +111,56 @@ Japan; `kiwi-test --region us|jp` overrides it.
 - A line is 1365 master clocks; a frame 262 lines (263 with VCE CR bit 2).
 - Each frame starts with the VDC's vertical sync: VSW + 1 sync lines, VDS + 2 back porch lines,
   VDW + 1 display lines (H7-10). The picture's height is the display lines.
-- **The horizontal window is Kiwi's model, not a documented figure** (pcetech.txt, which may give
-  it, is not in hand): the picture is the dot clock's 256 / 341 / 512 dots starting 192 master
-  clocks after horizontal sync (dot 48, 64 or 96). The VDC's display starts (HSW + 1 + HDS + 1) x 8
-  dots after sync and is (HDW + 1) x 8 dots wide (H7-9, H7-10); dots of the picture outside it
-  show the border ($100, H7-18). With this, the standard 256-dot setting (HSW 2, HDS 2) fills the
-  picture exactly and R-Type's 320-dot display (7.16 MHz, HSW 3, HDS 5) sits 16 dots in.
-- The raster counter is 64 on the first display line (H7-7); the RCR and VBlank interrupts are
-  raised at the start of the line, before it is drawn, so a handler's writes show from the next
-  line (BYR's rule, H7-7, falls out of it). When in the line they fire is M7.
+- **The horizontal window** is Kiwi's model, checked against pcetech.txt's display parameter
+  table (9.): the picture is the dot clock's 256 / 341 / 512 dots starting 192 master clocks after
+  horizontal sync (dot 48, 64 or 96). The VDC's display starts (HSW + 1 + HDS + 1) x 8 dots after
+  sync and is (HDW + 1) x 8 dots wide (H7-9, H7-10); dots of the picture outside it show the
+  border ($100, H7-18; pcetech.txt 6.: colour 0 of sprite palette 0). pcetech's standard 256-dot
+  setting (HSW 2, HDS 2) fills the picture exactly, and the largest viewable area it measured at
+  each dot clock (288 dots from dot 32, 376 from 48, 536 from 88) is centred within 2 dots (8
+  master clocks) of Kiwi's window at all three. The window is the 1024 master clocks inside a
+  TV's overscan, narrower than that largest area. R-Type (USA) sets a 336-dot display at 7.16 MHz
+  (HSW 3, HDS 4): dots 72-407, so its picture sits 8 dots from the left edge and loses 3 on the
+  right; its title is right of centre on the hardware too (pinned at M7).
+- The raster counter is 64 on the first display line (H7-7; pcetech.txt 5.1: RCR $40 is the
+  first display line, $146 the line before the next frame's, anything else never matches). The
+  RCR and VBlank interrupts are raised at the start of the line, before it is drawn, so a
+  handler's writes show from the next line (BXR's and BYR's rule, H7-7, falls out of it).
+- VBlank starts on the line after the display, or on the frame's next-to-last line when the
+  display runs past it (pcetech.txt 5.). VRAM-SATB DMA copies at VBlank; its DS flag rises four
+  lines after the last display line (pcetech.txt 5.4: last line $DF, DS at $E3).
+- Burst mode is latched when the frame starts: BB and SB both clear then give colour $100 for the
+  whole frame; clearing them during the display gives the backdrop (colour $000), not burst mode
+  (pcetech.txt 5.1).
+- The VDC's ports (pcetech.txt 5.): $0001 reads $00 and ignores writes; with a register other
+  than VRR selected, $0002/$0003 read the read buffer and $0003 leaves MARR alone. Writes to VRAM
+  past 32K words are dropped. After VRAM-VRAM DMA, SOUR and DESR have moved and LENR is $FFFF.
 - Sprites (H7-19 to H7-24): Y from 64, X from 32; 16 x 16 cells, CGX for 32 wide, CGY 0/1/3 for
   16/32/64 high (CGY 2, "not used" in H7-23, is taken as 32); flips; SATB order is priority;
-  the first 16 cells on a line show (a 32-wide sprite is two) and a 17th raises OR; sprite 0 over
-  another sprite's opaque dot raises CR; SPBG puts a sprite in front of the background. The fetch
-  limits of H7-19's table (fewer sprites with short horizontal blanking) and the 2-dot 4-colour
-  modes are M7.
-- VRAM-VRAM DMA waits for VBlank when started during display (H7-12) and then completes at once;
-  SATB DMA at VBlank, auto-repeat with DCR bit 4. Their durations are M7.
-- Burst mode (BB = SB = 0): the display shows colour $100 (H7-6).
+  sprite 0 over another sprite's opaque dot raises CR; SPBG puts a sprite in front of the
+  background. H7-19's table limits each line: with d = HDW + 1 and e = HDE + HSW + HDS + 3, the VDC
+  searches all 64 SATB entries when d >= 32, else 2d + 1 (MWR SM 00/01) or 2d (SM 10/11), and
+  fetches 2(e - 2) cells (SM 00/01), e - 2 (SM 10) or (e - 2) / 2 (SM 11), at most 16. A 32-wide
+  sprite is two cells; with one cell left only its left half shows (pcetech.txt 5.3); one more
+  sprite raises OR. The standard settings give 64 and 16; R-Type's (SM 10, e = 16) 14.
+- VRAM-VRAM DMA waits for VBlank when started during display (H7-12; in burst mode it runs at
+  once) and then completes at once; SATB DMA at VBlank, auto-repeat with DCR bit 4.
 - The 3-bit colour levels are a linear ramp (n * 255 / 7).
 
 ## PSG (M4)
 
 From Hudson's PSG manual (PB-1 to PB-12), unit-tested in `kiwi-core/src/psg.rs`: six 32 x 5-bit
 wavetable channels stepping every F ticks of master / 6 (A4: F = 254 gives 440 cycles a
-second); writes fill the waveform only while a channel is off, DDA sends R6 to the DAC; R1/R5
+second); writes fill the waveform only while a channel is off and DDA is clear (pcetech.txt 10.),
+the waveform address resets when DDA is written as 1 (PB-4) and when it goes from 1 to 0
+(pcetech.txt 10.), DDA sends R6 to the DAC; R1/R5
 attenuate 3 dB a step, AL 1.5 dB, silence at 45 dB (the manual's PB-10 example is a test); the LFO
 steps channel 2 every F2 x FLF ticks and adds its value (-16..+15) to channel 1's F shifted by
 0, 2 or 4; LF TRG resets channel 2's address. Output: 44.1 kHz stereo, each sample the exact
 box average of the channels over its span; the DAC's 0-31 is centred at 16.
 
-**Unverified (M7 unless a source turns up):** the noise generator. The manual gives its clock
+**Unverified (no allowed source gives it; pcetech.txt does not either):** the noise generator.
+The manual gives its clock
 (fmaster / (2 x 32 x 2 x NF), NF the complement of R7's five bits) but not its shift register;
 Kiwi uses a 15-bit maximal-length LFSR (x^15 + x^14 + 1), NF = 0 taken as 32. Listening notes
 must name the sounds that use noise (channels 5 and 6 with R7 bit 7). Also open: the exact
@@ -144,11 +180,11 @@ fixed 4:3 256 x 192 copy (box-averaged), as in every Fruit Basket app.
 ## Backup RAM (M3)
 
 The 2 KB backup RAM of the Tennokoe 2 / TurboBooster Plus / CD unit sits at bank $F7
-($1EE000-$1EE7FF, mirrored in the bank) and is always present: a HuCard-only machine with one
-attached is the case the battery-saving cards were written for. pcedocs pce_io gives the lock:
-any write to $1807 enables it, a read of $1803 disables it; disabled, it reads $FF and ignores
-writes. (Neutopia writes $48, $75, $80 to $1807; the docs give no meaning to the values, so Kiwi
-does not check them.) The frontends keep it as the card's battery save. Kiwi does not format it:
+($1EE000-$1EE7FF; the rest of the bank reads $FF, pcetech.txt 8.: "not mirrored") and is always
+present: a HuCard-only machine with one attached is the case the battery-saving cards were
+written for. pcedocs pce_io and pcetech.txt 8. give the lock: a write to $1807 with bit 7 set
+enables it, a read of $1803 disables it; disabled, it reads $FF and ignores writes. (Neutopia
+writes $48, $75, $80 to $1807: the last unlocks.) The frontends keep it as the card's battery save. Kiwi does not format it:
 the game does (Neutopia writes the `HUBM` header when the player initializes the File Cabinet).
 
 Neutopia (compat.rs `neutopia_bram_survives_reboot`, tests/inputs/neutopia-*.toml): CONTINUE, File Cabinet on blank BRAM
@@ -168,24 +204,49 @@ timer.pce check 8 (ten interrupts at reload 0) accepts 480-519 polls around the 
 the cycle counts of the poll loop and the handler; Kiwi measures 501. The two polls are the
 instructions around the loop that the derivation leaves out: the timer's start falls within the
 `STA $0C01` that starts it, the loop's first pass begins after `CLI`, and the last interrupt lands
-partway through a pass. Exactness here needs bus-cycle timing (where in an instruction its write
-happens), which is M7; the check will be made exact then.
+partway through a pass. Exactness needs bus-cycle timing (where in an instruction its write
+happens), which Kiwi does not model: it ticks each instruction's cycles when the instruction
+ends. No allowed source gives the HuC6280's per-cycle bus activity, so the tolerance stays.
 
 ## Titles
 
-| Title | Size | Reset | Status |
-|---|---|---|---|
-| Bonk's Adventure (USA) | 384 KB | E000h | loads |
-| Blazing Lazers (USA) | 384 KB | E000h | loads |
-| R-Type (USA) | 512 KB | E02Ah | loads |
-| Street Fighter II' - Champion Edition (Japan) | 2.5 MB | E000h | loads (mapper M5) |
-| Neutopia (USA) | 384 KB | E11Ah | loads |
-| Splatterhouse (USA) | 512 KB | E000h | loads |
+| Title | Size | Reset | Checkpoint (reviewed) | Furthest checked |
+|---|---|---|---|---|
+| Bonk's Adventure (USA) | 384 KB | E000h | @600 title | the window at full speed (M3) |
+| Blazing Lazers (USA) | 384 KB | E000h | @1000 title | title |
+| R-Type (USA) | 512 KB | E02Ah | @450 title | title (its placement: "Video") |
+| Street Fighter II' - Champion Edition (Japan) | 2.5 MB | E000h | @2600 fight demo | the attract mode's fight (mapper, "Cards") |
+| Neutopia (USA) | 384 KB | E11Ah | @3000 the shrine's sage | a new game to the Book of Revival and a File Cabinet save that continues after a reboot |
+| Splatterhouse (USA) | 512 KB | E000h | @900 the first stage | the attract mode's first stage |
 
-All six USA/Japan files are already in PC Engine byte order (not raw TurboGrafx dumps).
+All six files are in PC Engine byte order (not raw TurboGrafx dumps). The US cards need the
+TurboGrafx-16 region ("Region"). The checkpoints were re-pinned at M7 after the VDC/VCE access
+cycle moved the attract modes by a few frames (same scenes, reviewed again).
 
 ## Public test ROMs
 
 | ROM | Licence | Used |
 |---|---|---|
 | Chris Covell: CPU Timing Test, Screen Dimension Test, Pad Test (chrismcovell.com) | none stated | no: not fetched in CI without a licence; candidates for a local check at M7 |
+
+## Known differences
+
+What Kiwi does not do as the hardware does, with the cause. None of these shows in the exit
+cards' checkpoints.
+
+| Area | Kiwi | Cause |
+|---|---|---|
+| Mid-line VDC writes | each line is drawn whole when it starts; a write during a line (scroll, CR, the colour table) shows from the next line | no allowed source gives the dot at which the VDC latches BXR/BYR/CR or fires RCR within the line; H7-7's "valid with the next scanning line" is followed. Raster effects that change registers mid-line (pcetech.txt 6.'s palette flicker, Coryoon's fades) are drawn a line late, without the stretched dots |
+| VCR and the repeated display | the display window is VSW + VDS + 3 lines down, VDW + 1 lines; VCR is not used | pcetech.txt 7. describes the display counter restarting after VDW + 3 + VCR lines (a second picture when VCR is short); no exit card relies on it |
+| Frame length | 262 lines, 263 with VCE CR bit 2 | pcetech.txt 7. counts 263 lines (14 + 242 + 4 + 3) and calls CR bit 2 an edge blur that alternates lines between frames; Hudson's VCE manual documents only bits 0-1. Kiwi's reading of bit 2 as the 263-line frame (the alternation) is unverified |
+| DMA durations | VRAM-VRAM DMA completes at once (at VBlank, or at once in VBlank/burst); SATB DMA copies at VBlank | pcetech.txt 5.4 gives only the DS line; no source gives the transfer rates |
+| VRAM reads past 32K words | read the low half (the mirror) | pcetech.txt 5.: "sometimes reading mirrored VRAM returns corrupted data" |
+| VDC busy flag (BSY) and the MWR VRAM access modes | VRAM accesses are never delayed; VM's slot table (H7-8) is not modelled; CM and SM 01's 2-dot 4-colour modes draw 16 colours | rare settings; no exit card uses them |
+| Sprite search during short blanking | the H7-19 limits per line; which sprites a too-wide display drops is approximate | pcetech.txt 5.3, note 1: "the exact relation ... is unclear" |
+| CPU bus timing within an instruction | the cycles of an instruction are ticked when it ends | no allowed source gives per-cycle bus activity (timer.pce check 8's tolerance) |
+| CSL/CSH while switching | 3 cycles | pcetech.txt 2.: unknown whether a speed change costs more |
+| TMA with several bits | the lowest selected MPR | pcetech.txt 2.: "values from several MPRs are combined ... I have not figured out exactly how" |
+| TSB/TRB N and V | from the operand (Hudson) | pcetech.txt says from the result ("CPU") |
+| Noise LFSR | 15-bit, taps 15/14 | no allowed source ("PSG") |
+| Avenue Pad 6 labels | III-VI on the second nibble's bits 0-3 | unverified; the hand-play ("Avenue Pad 6") |
+| CD sense bit ($1000 bit 7) | 1 (no CD unit) while the backup RAM answers | the backup RAM is the CD unit's (pcetech.txt 8.), but games that check bit 7 would then look for a CD system; Neutopia does not check it |

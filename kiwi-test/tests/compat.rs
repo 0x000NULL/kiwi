@@ -142,7 +142,7 @@ fn neutopia_slot_save_continues_after_reboot() {
 
     let mut pce = kiwi_test::open(&path).unwrap();
     let mut book_at_start = None;
-    kiwi_test::run_with_input(&mut pce, &walk, 11000, |f, p| {
+    kiwi_test::run_with_input(&mut pce, &walk, 11400, |f, p| {
         if f == 5400 {
             book_at_start = Some(p.ram()[BOOK]);
         }

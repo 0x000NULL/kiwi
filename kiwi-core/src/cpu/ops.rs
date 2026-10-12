@@ -282,12 +282,16 @@ impl Cpu {
         let mut n: u32 = if len == 0 { 0x10000 } else { len as u32 };
         let (mut s_alt, mut d_alt) = (false, false);
         while n > 0 {
-            let v = self.rd(bus, src);
+            // 6 cycles a byte, plus one for each VDC or VCE access (pcetech.txt 3.)
+            self.cyc = 6;
+            // A block transfer reads the PSG, timer, pad and interrupt registers ($0800-$17FF of
+            // the I/O page) as zero, without touching the I/O buffer (pcetech.txt 2.).
+            let p = self.phys(src);
+            let v = if (0x1FE800..0x1FF800).contains(&p) { 0 } else { self.rd(bus, src) };
             self.wr(bus, dst, v);
             src = step(src, src_step, &mut s_alt);
             dst = step(dst, dst_step, &mut d_alt);
             n -= 1;
-            self.cyc = 6;
             self.end(bus);
         }
         self.x = self.pull(bus);
@@ -479,7 +483,8 @@ impl Cpu {
             }
 
             // ---- MMU and the VDC's immediate stores ----
-            // TAMi: every MPR whose bit is set takes A (HB-8).
+            // TAMi: every MPR whose bit is set takes A (HB-8); #$00 writes none and leaves the
+            // latch TMA #$00 reads (pcetech.txt 2.).
             0x53 => {
                 let sel = self.fetch(bus);
                 for i in 0..8 {
@@ -487,13 +492,16 @@ impl Cpu {
                         self.mpr[i] = self.a;
                     }
                 }
+                if sel != 0 {
+                    self.mpr_latch = self.a;
+                }
             }
-            // TMAi: the lowest selected MPR (several bits set: unverified, docs/COMPAT.md "CPU").
+            // TMAi: the lowest selected MPR (several bits set: unverified, docs/COMPAT.md "CPU");
+            // #$00 reads the latch: the last value TAM wrote or TMA read (pcetech.txt 2.).
             0x43 => {
                 let sel = self.fetch(bus);
-                if sel != 0 {
-                    self.a = self.mpr[sel.trailing_zeros() as usize];
-                }
+                self.a = if sel != 0 { self.mpr[sel.trailing_zeros() as usize] } else { self.mpr_latch };
+                self.mpr_latch = self.a;
             }
             // ST0 / ST1 / ST2: immediate data to the HuC6270 at physical $1FE000 / 2 / 3 (HB-8).
             0x03 | 0x13 | 0x23 => {
@@ -503,6 +511,9 @@ impl Cpu {
                     0x13 => 2,
                     _ => 3,
                 };
+                // pcetech.txt's extra cycle for VDC accesses is not applied here: it names reads,
+                // writes and fetches through the address bus, and Hudson's count for ST0-2 (4)
+                // is kept (unverified, docs/COMPAT.md "CPU").
                 bus.write(0x1FE000 | port, v);
             }
 

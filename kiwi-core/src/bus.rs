@@ -4,9 +4,10 @@
 //! Physical map (HuC6280 Hardware Manual HB-9, HB-24):
 //! - $000000-$0FFFFF (banks $00-$7F): the HuCard;
 //! - $1EE000-$1EE7FF (bank $F7): 2 KB of backup RAM (BRAM), the Tennokoe 2 / TurboBooster
-//!   Plus / CD unit's, readable and writable only while unlocked: a write to $1807 unlocks it,
-//!   a read of $1803 locks it again (pcedocs pce_io "Extensions for the CD-ROM
-//!   system"); locked, it reads $FF and ignores writes;
+//!   Plus / CD unit's, readable and writable only while unlocked: a write to $1807 with bit 7
+//!   set unlocks it, a read of $1803 locks it again (pcedocs pce_io "Extensions for the CD-ROM
+//!   system", pcetech.txt 8.); locked, it reads $FF and ignores writes. Not mirrored: the rest
+//!   of the bank reads $FF;
 //! - $1F0000-$1F7FFF (banks $F8-$FB): the 8 KB work RAM, mirrored;
 //! - $1FE000-$1FFFFF (bank $FF): I/O, decoded in 1 KB blocks: the VDC ($0000), the VCE
 //!   ($0400), the PSG ($0800), the timer ($0C00), the pad port ($1000), the interrupt
@@ -114,16 +115,25 @@ pub struct Bus {
     pub line: u32,
     /// A frame has ended (the line counter wrapped) since this was last cleared.
     pub frame_done: bool,
-    /// The picture: 9-bit colour-table indices, `MAX_WIDTH` per line, one row per display line.
+    /// The picture: RGBA8888 (`vce::rgba`), `MAX_WIDTH` per line, one row per display line. Each
+    /// line is converted through the colour table as it is drawn, so a colour changed during the
+    /// frame shows from the next line on, not over the lines already drawn.
     #[cfg_attr(feature = "savestate", serde(skip, default = "blank_frame"))]
-    pub frame: Vec<u16>,
+    pub frame: Vec<u32>,
+    /// The line being drawn, as 9-bit colour-table indices.
+    #[cfg_attr(feature = "savestate", serde(skip, default = "blank_line"))]
+    line_buf: Vec<u16>,
     /// Display lines drawn into `frame` this frame, and in the last finished frame.
     pub lines_drawn: u32,
     pub last_lines: u32,
 }
 
-fn blank_frame() -> Vec<u16> {
+fn blank_frame() -> Vec<u32> {
     vec![0; MAX_WIDTH * MAX_LINES]
+}
+
+fn blank_line() -> Vec<u16> {
+    vec![0; MAX_WIDTH]
 }
 
 impl Bus {
@@ -153,6 +163,7 @@ impl Bus {
             line: 0,
             frame_done: false,
             frame: blank_frame(),
+            line_buf: blank_line(),
             lines_drawn: 0,
             last_lines: 0,
         }
@@ -242,7 +253,8 @@ impl Bus {
                     _ => {}
                 }
             }
-            6 if off & 0x0F == 0x07 => self.bram_unlocked = true,
+            // pcetech.txt 8.: bit 7 of the value unlocks (Neutopia's $48, $75, $80: the last)
+            6 if off & 0x0F == 0x07 && v & 0x80 != 0 => self.bram_unlocked = true,
             _ => {}
         }
     }
@@ -279,12 +291,15 @@ impl Bus {
             self.lines_drawn = 0;
         }
         if self.line == 0 {
-            self.vdc.start_frame();
+            self.vdc.start_frame(self.vce.lines_per_frame());
         }
         let row = self.lines_drawn as usize;
         let width = self.vce.width() as usize;
-        let out = &mut self.frame[row * MAX_WIDTH..row * MAX_WIDTH + width];
-        if self.vdc.line(self.line, out, self.vce.picture_start_dot()) && row + 1 < MAX_LINES {
+        if self.vdc.line(self.line, &mut self.line_buf[..width], self.vce.picture_start_dot()) && row + 1 < MAX_LINES {
+            let rgb = &self.vce.rgb;
+            for (o, &c) in self.frame[row * MAX_WIDTH..row * MAX_WIDTH + width].iter_mut().zip(&self.line_buf[..width]) {
+                *o = rgb[c as usize & 0x1FF];
+            }
             self.lines_drawn += 1;
         }
     }
@@ -294,7 +309,7 @@ impl CpuBus for Bus {
     fn read(&mut self, addr: u32) -> u8 {
         match addr >> 13 {
             0x00..=0x7F => self.card.as_ref().map_or(0xFF, |c| c.read_mapped(self.card_page, addr)),
-            0xF7 if self.bram_unlocked => self.bram[addr as usize & (BRAM_SIZE - 1)],
+            0xF7 if self.bram_unlocked && (addr as usize & 0x1FFF) < BRAM_SIZE => self.bram[addr as usize & (BRAM_SIZE - 1)],
             0xF8..=0xFB => self.ram[addr as usize & 0x1FFF],
             0xFF => self.io_read(addr),
             _ => 0xFF,
@@ -303,7 +318,7 @@ impl CpuBus for Bus {
 
     fn write(&mut self, addr: u32, v: u8) {
         match addr >> 13 {
-            0xF7 if self.bram_unlocked => {
+            0xF7 if self.bram_unlocked && (addr as usize & 0x1FFF) < BRAM_SIZE => {
                 let a = addr as usize & (BRAM_SIZE - 1);
                 if self.bram[a] != v {
                     self.bram[a] = v;
@@ -383,6 +398,45 @@ mod tests {
     }
 
     #[test]
+    fn a_colour_changed_mid_frame_shows_from_the_next_line() {
+        // Lines are converted through the colour table as they are drawn: the backdrop (colour
+        // $000) written between lines 30 and 31 colours the lines from 31 on only.
+        let mut b = Bus::new(None);
+        let io = 0xFF << 13;
+        let vdc = |b: &mut Bus, r: u8, w: u16| {
+            b.write(io, r);
+            b.write(io | 2, w as u8);
+            b.write(io | 3, (w >> 8) as u8);
+        };
+        vdc(&mut b, 0x05, 0x80); // background on
+        vdc(&mut b, 0x0A, 0x0202);
+        vdc(&mut b, 0x0B, 0x041F);
+        vdc(&mut b, 0x0C, 0x0F02); // display from line 20
+        vdc(&mut b, 0x0D, 239);
+        let colour = |b: &mut Bus, c: u16| {
+            b.write(io | 0x402, 0);
+            b.write(io | 0x403, 0);
+            b.write(io | 0x404, c as u8);
+            b.write(io | 0x405, (c >> 8) as u8);
+        };
+        colour(&mut b, 0x007); // blue
+        while !b.frame_done {
+            b.tick(1);
+        }
+        b.frame_done = false;
+        while b.line < 30 {
+            b.tick(1);
+        }
+        colour(&mut b, 0x038); // red
+        while !b.frame_done {
+            b.tick(1);
+        }
+        let px = |row: usize| b.frame[row * MAX_WIDTH + 100];
+        assert_eq!(px(5), crate::vce::rgba(0x007), "drawn before the write");
+        assert_eq!(px(20), crate::vce::rgba(0x038), "drawn after it");
+    }
+
+    #[test]
     fn bram_locks() {
         let mut b = Bus::new(None);
         b.write(BRAM, 0xAA);
@@ -391,9 +445,15 @@ mod tests {
         b.write(UNLOCK - 1, 0x80);
         assert_eq!(b.read(BRAM), 0xFF, "only $1807 unlocks");
         b.write(UNLOCK, 0x48);
+        assert_eq!(b.read(BRAM), 0xFF, "only a value with bit 7 set unlocks (pcetech.txt 8.)");
+        b.write(UNLOCK, 0x80);
         assert_eq!(b.read(BRAM), 0x00);
-        b.write(BRAM + 0x801, 0x48);
-        assert_eq!(b.read(BRAM + 1), 0x48, "2 KB, mirrored in the bank");
+        b.write(BRAM + 0x801, 0x37);
+        assert_eq!(b.read(BRAM + 0x801), 0xFF, "not mirrored: past 2 KB the bank reads $FF");
+        assert_eq!(b.read(BRAM + 1), 0x00, "and ignores writes");
+        assert!(!b.bram_dirty);
+        b.write(BRAM + 1, 0x48);
+        assert_eq!(b.read(BRAM + 1), 0x48);
         assert!(b.bram_dirty);
         b.read(LOCK);
         assert_eq!(b.read(BRAM + 1), 0xFF);

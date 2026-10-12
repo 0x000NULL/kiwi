@@ -41,6 +41,13 @@ pub const IRQ2: u8 = 0x01;
 pub const IRQ1: u8 = 0x02;
 pub const TIQ: u8 = 0x04;
 
+/// The VDC ($1FE000-$1FE3FF) and the VCE ($1FE400-$1FE7FF) sit outside the CPU: every access to
+/// them, a read, a write or an instruction fetch, takes one more cycle (pcetech.txt 3., note 3).
+#[inline]
+pub(crate) fn video_penalty(phys: u32) -> u32 {
+    (phys >> 11 == 0x1FE000 >> 11) as u32
+}
+
 /// What the CPU sees of the rest of the machine. Addresses are physical (21 bits): the CPU
 /// applies its mapping registers before every access.
 pub trait CpuBus {
@@ -83,6 +90,9 @@ pub struct Cpu {
     t_mode: bool,
     /// Cycles of the instruction in progress, ticked when it ends.
     cyc: u32,
+    /// What TMA #$00 returns: the last value TAM wrote (with a bit set) or TMA read
+    /// (pcetech.txt 2.).
+    pub mpr_latch: u8,
     pending_reset: bool,
 }
 
@@ -109,6 +119,7 @@ impl Cpu {
             cycles: 0,
             t_mode: false,
             cyc: 0,
+            mpr_latch: 0,
             pending_reset: true,
         }
     }
@@ -172,12 +183,16 @@ impl Cpu {
 
     #[inline]
     pub(crate) fn rd(&mut self, bus: &mut impl CpuBus, addr: u16) -> u8 {
-        bus.read(self.phys(addr))
+        let p = self.phys(addr);
+        self.cyc += video_penalty(p);
+        bus.read(p)
     }
 
     #[inline]
     pub(crate) fn wr(&mut self, bus: &mut impl CpuBus, addr: u16, v: u8) {
-        bus.write(self.phys(addr), v)
+        let p = self.phys(addr);
+        self.cyc += video_penalty(p);
+        bus.write(p, v)
     }
 
     #[inline]

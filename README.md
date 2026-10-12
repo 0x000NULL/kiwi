@@ -11,3 +11,9 @@ cargo run --release -p kiwi-frontend -- --headless --frames 60 --dump out.png <c
 ```
 
 MIT licensed.
+
+## Credits
+
+Kiwi is written from Hudson Soft's HuC6280, HuC6270, HuC6260 and PSG manuals and from Charles
+MacDonald's *TurboGrafx-16 Hardware Notes* (http://cgfm2.emuviews.com/), among the sources listed
+in `docs/CLEAN-ROOM.md`.

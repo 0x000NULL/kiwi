@@ -97,11 +97,9 @@ impl Pce {
         let (w, h) = self.display_size();
         out.clear();
         out.reserve((w * h * 4) as usize);
-        let rgb = &self.bus.vce.rgb;
         for row in 0..h as usize {
-            let line = &self.bus.frame[row * MAX_WIDTH..row * MAX_WIDTH + w as usize];
-            for &c in line {
-                out.extend_from_slice(&rgb[c as usize & 0x1FF].to_le_bytes());
+            for &c in &self.bus.frame[row * MAX_WIDTH..row * MAX_WIDTH + w as usize] {
+                out.extend_from_slice(&c.to_le_bytes());
             }
         }
     }

@@ -78,6 +78,17 @@ pub struct Vdc {
     dma_pending: bool,
     /// Between the end of the display and the end of the frame.
     pub in_vblank: bool,
+    /// The frame line where VBlank starts: the line after the display, or the next-to-last line
+    /// of the frame when the display runs past it (pcetech.txt 5.).
+    vblank_line: u32,
+    /// The frame line where the SATB transfer's DS flag rises: the last display line + 4
+    /// (pcetech.txt 5.4), in the next frame when that runs past this one; or never.
+    ds_line: u32,
+    /// Lines in the current frame.
+    frame_lines: u32,
+    /// Burst mode, latched at the start of the frame: BB and SB both clear then (pcetech.txt 5.1,
+    /// CR; clearing them during the display does not start it).
+    pub burst: bool,
     #[cfg_attr(feature = "savestate", serde(skip))]
     line_buf: Vec<u16>,
     #[cfg_attr(feature = "savestate", serde(skip))]
@@ -119,6 +130,10 @@ impl Default for Vdc {
             disp_end: 0,
             dma_pending: false,
             in_vblank: false,
+            vblank_line: 0,
+            ds_line: u32::MAX,
+            frame_lines: 262,
+            burst: false,
             line_buf: vec![0; MAX_DISPLAY],
             sprite_buf: vec![0; MAX_DISPLAY],
             sprite0_buf: vec![false; MAX_DISPLAY],
@@ -154,35 +169,33 @@ impl Vdc {
     }
 
     pub fn read(&mut self, port: u32) -> u8 {
+        // pcetech.txt 5.: $0001 reads $00; with any register but VRR selected, $0002/$0003 read
+        // the read buffer and $0003 leaves MARR alone.
         match port & 3 {
-            0 | 1 => {
+            0 => {
                 let s = self.status;
                 self.status &= SR_BSY;
                 s
             }
-            2 => {
-                if self.ar == 2 {
-                    self.vrr as u8
-                } else {
-                    0
-                }
-            }
+            1 => 0,
+            2 => self.vrr as u8,
             _ => {
+                let v = (self.vrr >> 8) as u8;
                 if self.ar == 2 {
-                    let v = (self.vrr >> 8) as u8;
                     self.marr = self.marr.wrapping_add(self.increment());
                     self.vrr = self.vram_read(self.marr);
-                    v
-                } else {
-                    0
                 }
+                v
             }
         }
     }
 
+    /// A write: $0000 the register select, $0001 nothing (pcetech.txt 5.), $0002/$0003 the
+    /// selected register's low and high byte.
     pub fn write(&mut self, port: u32, v: u8) {
         match port & 3 {
-            0 | 1 => self.ar = v & 0x1F,
+            0 => self.ar = v & 0x1F,
+            1 => {}
             2 => self.write_reg(false, v),
             _ => self.write_reg(true, v),
         }
@@ -228,7 +241,7 @@ impl Vdc {
                 set(&mut self.lenr, high, v);
                 if high {
                     self.dma_pending = true;
-                    if self.in_vblank || self.cr & (CR_BB | CR_SB) == 0 {
+                    if self.in_vblank || self.burst {
                         self.vram_dma();
                     }
                 }
@@ -265,13 +278,17 @@ impl Vdc {
     }
 
     /// Vertical layout for the frame starting now (H7-10, H7-11): VSW + 1 sync lines, VDS + 2 back
-    /// porch lines, then VDW + 1 display lines.
-    pub fn start_frame(&mut self) {
+    /// porch lines, then VDW + 1 display lines; `frame_lines` lines in all. Burst mode is
+    /// latched here (pcetech.txt 5.1).
+    pub fn start_frame(&mut self, frame_lines: u32) {
         let vsw = (self.vpr & 0x1F) as u32;
         let vds = (self.vpr >> 8) as u32;
         self.disp_start = vsw + 1 + vds + 2;
         self.disp_end = self.disp_start + (self.vdw & 0x1FF) as u32 + 1;
+        self.vblank_line = self.disp_end.min(frame_lines - 2);
+        self.frame_lines = frame_lines;
         self.in_vblank = false;
+        self.burst = self.cr & (CR_BB | CR_SB) == 0;
     }
 
     /// The display window of this frame, in frame lines.
@@ -306,7 +323,7 @@ impl Vdc {
         if self.raster == (self.rcr & 0x3FF) && self.cr & CR_RC != 0 {
             self.status |= SR_RR;
         }
-        if line == self.disp_end {
+        if line == self.vblank_line {
             self.in_vblank = true;
             if self.cr & CR_VC != 0 {
                 self.status |= SR_VD;
@@ -316,12 +333,18 @@ impl Vdc {
                 for i in 0..256 {
                     self.satb[i] = self.vram_read(self.dvssr.wrapping_add(i as u16));
                 }
-                if self.dcr & 1 != 0 {
-                    self.status |= SR_DS;
-                }
+                // pcetech.txt 5.4: the end interrupt comes four lines after the last display line
+                // (last line $DF: DS at $E3), so three after VBlank starts.
+                self.ds_line = (line + 3) % self.frame_lines;
             }
             if self.dma_pending {
                 self.vram_dma();
+            }
+        }
+        if line == self.ds_line {
+            self.ds_line = u32::MAX;
+            if self.dcr & 1 != 0 {
+                self.status |= SR_DS;
             }
         }
         if line < self.disp_start || line >= self.disp_end {
@@ -330,7 +353,7 @@ impl Vdc {
         let width = (self.display_width() as usize).min(MAX_DISPLAY);
         let mut buf = std::mem::take(&mut self.line_buf);
         buf.resize(MAX_DISPLAY, 0);
-        if self.cr & (CR_BB | CR_SB) == 0 {
+        if self.burst {
             // Burst mode (H7-6): SPBG high, VD7-VD0 low: colour $100 across the display.
             buf[..width].fill(0x100);
         } else {
@@ -393,12 +416,41 @@ impl Vdc {
         }
     }
 
+    /// How many SATB entries the VDC searches for a line, and how many sprite cells it can fetch
+    /// in the horizontal blank (H7-19's table, by MWR's sprite access mode SM, bits 3-2, H7-8):
+    /// with d = HDW + 1 display characters and e = HDE + HSW + HDS + 3 blanking characters, it
+    /// searches all 64 entries when d >= 32, otherwise 2d + 1 (SM 00, 01) or 2d (SM 10, 11); it
+    /// fetches 2(e - 2) cells (SM 00, 01), e - 2 (SM 10) or (e - 2) / 2 (SM 11), never more than
+    /// 16. The standard settings (d = 32, e = 11) give 64 and 16; R-Type's (SM 10, e = 16), 14.
+    pub fn sprite_limits(&self) -> (usize, usize) {
+        let d = (self.hdr & 0x7F) as usize + 1;
+        let e = (self.hdr >> 8 & 0x7F) as usize + (self.hsr & 0x1F) as usize + (self.hsr >> 8 & 0x7F) as usize + 3;
+        let sm = self.mwr >> 2 & 3;
+        let searched = if d >= 32 {
+            64
+        } else if sm >= 2 {
+            2 * d
+        } else {
+            2 * d + 1
+        };
+        let fetched = match sm {
+            0 | 1 => 2 * e.saturating_sub(2),
+            2 => e.saturating_sub(2),
+            _ => e.saturating_sub(2) / 2,
+        };
+        (searched.min(64), fetched.min(16))
+    }
+
     /// The sprites on this line over `out` (H7-19 to H7-24). Raster line r shows sprite rows
     /// r - Y (Y counts from 64 at the first display line, X from 32 at the first display dot).
-    /// The first 16 cells found in SATB order are shown (a 32-wide sprite is two); a 17th sets OR
-    /// (H7-4, H7-19). A lower SATB index is in front. SPBG (attribute bit 7) set puts a sprite in
-    /// front of the background. Sprite 0 over another sprite's opaque dot sets CR.
+    /// The cells found in SATB order are shown, up to [`Vdc::sprite_limits`] (16 at the standard
+    /// settings; a 32-wide sprite is two cells, and with one cell left only its left half shows,
+    /// pcetech.txt 5.3); one more sets OR (H7-4, H7-19). A lower SATB index is in front. SPBG
+    /// (attribute bit 7) set puts a sprite in front of the background. Sprite 0 over another
+    /// sprite's opaque dot sets CR.
     fn draw_sprites(&mut self, out: &mut [u16]) {
+        let (searched, fetched) = self.sprite_limits();
+        let fetched = fetched as i32;
         let r = self.raster as i32;
         // The sprite pixels of this line, the front sprite's: 0 = none; bit 9 = SPBG.
         let mut line = std::mem::take(&mut self.sprite_buf);
@@ -409,7 +461,7 @@ impl Vdc {
         zero.resize(out.len(), false);
         let mut cells = 0;
         let mut collided = false;
-        for i in 0..64 {
+        for i in 0..searched {
             let y = (self.satb[i * 4] & 0x3FF) as i32;
             let attr = self.satb[i * 4 + 3];
             let height = match attr >> 12 & 3 {
@@ -422,12 +474,16 @@ impl Vdc {
                 continue;
             }
             let wide = attr & 0x100 != 0;
-            let n = if wide { 2 } else { 1 };
-            if cells + n > 16 {
+            let mut n: i32 = if wide { 2 } else { 1 };
+            if cells + n > fetched {
                 if self.cr & CR_OC != 0 {
                     self.status |= SR_OR;
                 }
-                break;
+                if cells + 1 != fetched {
+                    break;
+                }
+                // one cell left: a 32-wide sprite's left half (pcetech.txt 5.3)
+                n = 1;
             }
             cells += n;
             let x0 = (self.satb[i * 4 + 1] & 0x3FF) as i32 - 32;
@@ -446,7 +502,8 @@ impl Vdc {
             let pal = 0x100 | (attr & 0x0F) << 4;
             let front = attr & 0x80 != 0;
             for col in 0..n {
-                let cell = index | if flip_x { (n - 1 - col) as u16 } else { col as u16 };
+                let full: i32 = if wide { 2 } else { 1 };
+                let cell = index | if flip_x { (full - 1 - col) as u16 } else { col as u16 };
                 let addr = (cell << 6) + (row & 15) as u16;
                 let p = [self.vram_read(addr), self.vram_read(addr + 16), self.vram_read(addr + 32), self.vram_read(addr + 48)];
                 for px in 0..16 {
@@ -518,7 +575,7 @@ mod tests {
         reg(&mut v, 5, CR_VC);
         reg(&mut v, 0x0C, 0x0F02); // VSW 2, VDS 15: display from line 20
         reg(&mut v, 0x0D, 239);
-        v.start_frame();
+        v.start_frame(262);
         assert_eq!(v.display_lines(), (20, 260));
         let mut buf = [0u16; 512];
         for line in 0..260 {
@@ -538,7 +595,7 @@ mod tests {
         reg(&mut v, 6, 64 + 10);
         reg(&mut v, 0x0C, 0x0F02);
         reg(&mut v, 0x0D, 239);
-        v.start_frame();
+        v.start_frame(262);
         let mut buf = [0u16; 512];
         for line in 0..=29 {
             v.line(line, &mut buf, 0);
@@ -546,5 +603,115 @@ mod tests {
         assert!(!v.irq());
         v.line(30, &mut buf, 0);
         assert!(v.irq());
+    }
+
+    #[test]
+    fn port_1_and_the_read_buffer() {
+        // pcetech.txt 5.: $0001 reads $00 and ignores writes; with another register than VRR
+        // selected, $0002/$0003 return the read buffer and leave MARR alone.
+        let mut v = Vdc::default();
+        v.vram[0x10] = 0xBEEF;
+        v.vram[0x11] = 0x1234;
+        reg(&mut v, 1, 0x10); // MARR: the buffer holds $BEEF
+        v.write(1, 5);
+        assert_eq!(v.ar, 1, "a write to $0001 selects nothing");
+        assert_eq!(v.read(1), 0);
+        reg(&mut v, 5, 0); // CR selected
+        assert_eq!((v.read(2), v.read(3)), (0xEF, 0xBE));
+        assert_eq!(v.marr, 0x10, "MARR unchanged");
+        v.write(0, 2);
+        assert_eq!((v.read(2), v.read(3)), (0xEF, 0xBE));
+        assert_eq!((v.marr, v.vrr), (0x11, 0x1234), "VRR's high byte advances MARR");
+    }
+
+    #[test]
+    fn satb_dma_ends_four_lines_after_the_display() {
+        // pcetech.txt 5.4: last display line $DF, DS at $E3: four lines after the last display
+        // line, three after VBlank.
+        let mut buf = [0u16; 512];
+        let mut w = Vdc::default();
+        reg(&mut w, 0x0C, 0x0F02);
+        reg(&mut w, 0x0D, 223); // 224 display lines, 20..=243: VBlank at 244, DS at 247
+        reg(&mut w, 0x0F, 1);
+        reg(&mut w, 0x13, 0x100);
+        w.start_frame(263);
+        for line in 0..=246 {
+            w.line(line, &mut buf, 0);
+        }
+        assert_eq!(w.status & SR_DS, 0);
+        w.line(247, &mut buf, 0);
+        assert_eq!(w.status & SR_DS, SR_DS);
+        // a 240-line display ending at line 259 of a 262-line frame: DS on line 1 of the next
+        reg(&mut w, 0x0D, 239);
+        reg(&mut w, 0x13, 0x100);
+        w.read(0);
+        w.start_frame(262);
+        for line in 0..262 {
+            w.line(line, &mut buf, 0);
+        }
+        assert_eq!(w.status & SR_DS, 0);
+        w.start_frame(262);
+        w.line(0, &mut buf, 0);
+        assert_eq!(w.status & SR_DS, 0);
+        w.line(1, &mut buf, 0);
+        assert_eq!(w.status & SR_DS, SR_DS);
+    }
+
+    #[test]
+    fn vblank_comes_by_the_next_to_last_line() {
+        // pcetech.txt 5.: a display running past the frame still raises VBlank on the frame's
+        // next-to-last line.
+        let mut v = Vdc::default();
+        reg(&mut v, 5, CR_VC);
+        reg(&mut v, 0x0C, 0x0F02);
+        reg(&mut v, 0x0D, 0x1FF);
+        v.start_frame(262);
+        let mut buf = [0u16; 512];
+        for line in 0..260 {
+            v.line(line, &mut buf, 0);
+        }
+        assert!(!v.irq());
+        v.line(260, &mut buf, 0);
+        assert!(v.irq());
+    }
+
+    #[test]
+    fn burst_mode_is_latched_at_the_frame_start() {
+        // pcetech.txt 5.1: BB and SB clear when the frame starts: colour $100 for the whole frame;
+        // clearing them during the display gives the backdrop ($000), not burst mode.
+        let mut v = Vdc::default();
+        reg(&mut v, 0x0C, 0x0F02);
+        reg(&mut v, 0x0D, 239);
+        reg(&mut v, 0x0B, 0x001F);
+        reg(&mut v, 0x0A, 0x0202);
+        v.start_frame(262);
+        let mut buf = [0u16; 256];
+        v.line(20, &mut buf, 48);
+        assert_eq!(buf[100], 0x100, "burst");
+        reg(&mut v, 5, CR_BB);
+        v.line(21, &mut buf, 48);
+        assert_eq!(buf[100], 0x100, "still burst until the next frame");
+        v.start_frame(262);
+        reg(&mut v, 5, 0);
+        v.line(20, &mut buf, 48);
+        assert_eq!(buf[100], 0x000, "cleared during the frame: the backdrop");
+    }
+
+    #[test]
+    fn sprite_limits_follow_h7_19() {
+        let mut v = Vdc::default();
+        reg(&mut v, 0x0A, 0x0202); // HSW 2, HDS 2
+        reg(&mut v, 0x0B, 0x041F); // HDW 31 (d = 32), HDE 4: e = 4 + 2 + 2 + 3 = 11
+        assert_eq!(v.sprite_limits(), (64, 16));
+        reg(&mut v, 0x0B, 0x040F); // d = 16: 2d + 1 searched
+        assert_eq!(v.sprite_limits(), (33, 16));
+        reg(&mut v, 0x09, 0x08); // SM 10: 2d searched, e - 2 fetched
+        assert_eq!(v.sprite_limits(), (32, 9));
+        reg(&mut v, 0x09, 0x0C); // SM 11: (e - 2) / 2
+        assert_eq!(v.sprite_limits(), (32, 4));
+        reg(&mut v, 0x09, 0x04); // SM 01: as 00
+        reg(&mut v, 0x0B, 0x001F);
+        reg(&mut v, 0x0A, 0x0000); // e = 3: 2(e - 2) = 2
+        assert_eq!(v.sprite_limits(), (64, 2));
     }
 }

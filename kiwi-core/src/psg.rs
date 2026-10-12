@@ -136,11 +136,13 @@ impl Psg {
                     2 => c.freq = (c.freq & 0xF00) | v as u16,
                     3 => c.freq = (c.freq & 0x0FF) | ((v as u16 & 0x0F) << 8),
                     4 => {
+                        let was_dda = c.dda;
                         c.on = v & 0x80 != 0;
                         c.dda = v & 0x40 != 0;
                         c.al = v & 0x1F;
-                        // DDA set (on or off): the waveform address counter resets (PB-4)
-                        if c.dda {
+                        // DDA set (on or off): the waveform address counter resets (PB-4); DDA
+                        // going from 1 to 0 resets it too (pcetech.txt 10.)
+                        if c.dda || was_dda {
                             c.pos = 0;
                         }
                     }
@@ -395,6 +397,29 @@ mod tests {
         let mut out = Vec::new();
         p.drain(&mut out);
         assert!(out[5][0] > 0 && out[15][0] < 0, "{:?} {:?}", out[5], out[15]);
+    }
+
+    #[test]
+    fn waveform_writes_and_the_address_reset() {
+        // pcetech.txt 10.: the waveform takes data only with the channel off and DDA clear, and its
+        // address resets when DDA goes from 1 to 0 (PB-4: also whenever DDA is written as 1).
+        let mut p = Psg::default();
+        p.write(0, 0);
+        p.write(4, 0x00);
+        p.write(6, 1);
+        p.write(6, 2);
+        assert_eq!((p.ch[0].wave[0], p.ch[0].wave[1], p.ch[0].pos), (1, 2, 2));
+        p.write(4, 0x80); // on: writes are ignored
+        p.write(6, 9);
+        assert_eq!((p.ch[0].wave[2], p.ch[0].pos), (0, 2));
+        p.write(4, 0x00);
+        p.write(6, 3);
+        assert_eq!(p.ch[0].pos, 3);
+        p.write(4, 0x40); // DDA: the address resets, data goes to the DAC
+        p.write(4, 0x00); // DDA 1 -> 0: resets again
+        assert_eq!(p.ch[0].pos, 0);
+        p.write(6, 7);
+        assert_eq!(p.ch[0].wave[0], 7);
     }
 
     #[test]

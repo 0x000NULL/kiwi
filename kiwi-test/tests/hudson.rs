@@ -287,10 +287,12 @@ fn block_transfer_saves_registers_on_the_stack() {
 #[test]
 fn block_length_zero_moves_64k() {
     // HB-6: "If length = 0000h, 65536 bytes of data are transferred." TIN from $4000 to a fixed
-    // byte: 65,536 byte writes after the three pushes (Y, A, X), 17 + 6 * 65,536 cycles.
+    // byte: 65,536 byte writes after the three pushes (Y, A, X), 17 + 6 * 65,536 cycles, plus one
+    // for each of the 2,048 source bytes read from the VDC and VCE on the way round ($0000-$07FF
+    // with MPR0 = $FF; pcetech.txt 3., note 3).
     let (mut cpu, mut bus) = machine(&block(0xD3, 0x4000, 0x3000, 0));
     let w = bus.writes;
-    assert_eq!(step(&mut cpu, &mut bus), 17 + 6 * 65536);
+    assert_eq!(step(&mut cpu, &mut bus), 17 + 6 * 65536 + 2048);
     assert_eq!(bus.writes - w, 3 + 65536, "three pushes, then the bytes");
 }
 
@@ -465,6 +467,8 @@ fn every_opcode_takes_the_manuals_cycles() {
             vec![0x10, 0x00, 0x30]
         });
         let (mut cpu, mut bus) = machine(&prog);
+        // absolute operands ($0010) in RAM, not the I/O page's VDC (which adds a cycle per access)
+        cpu.mpr[0] = 0xF8;
         bus.mem[RAM + 0x10] = 0x00;
         bus.mem[RAM + 0x11] = 0x30;
         // Flags so that no conditional branch is taken: N V Z C set means BPL BVC BNE BCC fall
@@ -476,6 +480,50 @@ fn every_opcode_takes_the_manuals_cycles() {
         let got = step(&mut cpu, &mut bus);
         assert_eq!(got, manual_cycles(op), "opcode {op:02x}");
     }
+}
+
+#[test]
+fn vdc_and_vce_accesses_take_one_more_cycle() {
+    // pcetech.txt 3., note 3: every read or write of the VDC ($0000-$03FF of the I/O page) or the
+    // VCE ($0400-$07FF), whatever the addressing mode, takes one more cycle; the PSG and the rest
+    // do not. With MPR0 = $FF: LDA $0002 (VDC) 5 + 1, STA $0404 (VCE) 5 + 1, LDA $0800 (PSG) 5,
+    // TSB $0003 (VDC: a read and a write) 7 + 2; TIA $3000 -> $0002, two bytes: 17 + 2 * (6 + 1).
+    let (mut cpu, mut bus) =
+        machine(&[0xAD, 0x02, 0x00, 0x8D, 0x04, 0x04, 0xAD, 0x00, 0x08, 0x0C, 0x03, 0x00, 0xE3, 0x00, 0x30, 0x02, 0x00, 0x02, 0x00]);
+    assert_eq!(step(&mut cpu, &mut bus), 6, "LDA $0002");
+    assert_eq!(step(&mut cpu, &mut bus), 6, "STA $0404");
+    assert_eq!(step(&mut cpu, &mut bus), 5, "LDA $0800");
+    assert_eq!(step(&mut cpu, &mut bus), 9, "TSB $0003");
+    assert_eq!(step(&mut cpu, &mut bus), 17 + 2 * 7, "TIA to the VDC's data port");
+}
+
+#[test]
+fn block_transfers_read_the_io_registers_as_zero() {
+    // pcetech.txt 2.: a block transfer reading $0800-$17FF of the I/O page gets zero (the pad
+    // port, the timer, the interrupt registers), whatever is there; other addresses read as usual.
+    let (mut cpu, mut bus) = machine(&block(0x73, 0x1000, 0x3000, 2));
+    bus.mem[0x1FF000] = 0x55;
+    bus.mem[0x1FF001] = 0x66;
+    step(&mut cpu, &mut bus);
+    assert_eq!(bus.mem[RAM + 0x1000..RAM + 0x1002], [0, 0]);
+    let (mut cpu, mut bus) = machine(&block(0x73, 0x4100, 0x3000, 1));
+    bus.mem[0x100] = 0x77; // MPR2 = 0: logical $4100 is physical $0100
+    step(&mut cpu, &mut bus);
+    assert_eq!(bus.mem[RAM + 0x1000], 0x77);
+}
+
+#[test]
+fn tma_zero_reads_the_last_mpr_value() {
+    // pcetech.txt 2.: TMA #$00 returns the last value TAM wrote (with a bit set) or TMA read; TAM
+    // #$00 writes no MPR and leaves that value.
+    let (mut cpu, mut bus) = machine(&[0xA9, 0x42, 0x53, 0x08, 0xA9, 0x99, 0x53, 0x00, 0xA9, 0x00, 0x43, 0x00]);
+    for _ in 0..5 {
+        step(&mut cpu, &mut bus);
+    }
+    assert_eq!(cpu.mpr[3], 0x42);
+    assert!(cpu.mpr.iter().all(|&m| m != 0x99), "TAM #$00 writes nothing");
+    step(&mut cpu, &mut bus);
+    assert_eq!(cpu.a, 0x42, "TMA #$00: the last TAM value");
 }
 
 #[test]
