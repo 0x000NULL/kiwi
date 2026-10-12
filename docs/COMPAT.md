@@ -103,6 +103,22 @@ Japan; `kiwi-test --region us|jp` overrides it.
 - Burst mode (BB = SB = 0): the display shows colour $100 (H7-6).
 - The 3-bit colour levels are a linear ramp (n * 255 / 7).
 
+## PSG (M4)
+
+From Hudson's PSG manual (PB-1 to PB-12), unit-tested in `kiwi-core/src/psg.rs`: six 32 x 5-bit
+wavetable channels stepping every F ticks of master / 6 (A4: F = 254 gives 440 cycles a
+second); writes fill the waveform only while a channel is off, DDA sends R6 to the DAC; R1/R5
+attenuate 3 dB a step, AL 1.5 dB, silence at 45 dB (the manual's PB-10 example is a test); the LFO
+steps channel 2 every F2 x FLF ticks and adds its value (-16..+15) to channel 1's F shifted by
+0, 2 or 4; LF TRG resets channel 2's address. Output: 44.1 kHz stereo, each sample the exact
+box average of the channels over its span; the DAC's 0-31 is centred at 16.
+
+**Unverified (M7 unless a source turns up):** the noise generator. The manual gives its clock
+(fmaster / (2 x 32 x 2 x NF), NF the complement of R7's five bits) but not its shift register;
+Kiwi uses a 15-bit maximal-length LFSR (x^15 + x^14 + 1), NF = 0 taken as 32. Listening notes
+must name the sounds that use noise (channels 5 and 6 with R7 bit 7). Also open: the exact
+handling of F = 0 (taken as $1000) and of writes to R6 while a channel plays (ignored).
+
 ## Picture shape (M3)
 
 The game window shows the frame at its own size with each dot at its dot clock's pixel aspect: a

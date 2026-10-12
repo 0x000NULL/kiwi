@@ -40,6 +40,9 @@ struct Args {
     /// Write the backup RAM to this file at the end.
     #[arg(long)]
     bram_out: Option<PathBuf>,
+    /// Write the sound of the whole run as a 16-bit stereo WAV at the PSG's rate.
+    #[arg(long)]
+    wav: Option<PathBuf>,
 }
 
 fn run(args: &Args) -> anyhow::Result<bool> {
@@ -63,7 +66,9 @@ fn run(args: &Args) -> anyhow::Result<bool> {
     };
     let start = std::time::Instant::now();
     let mut shot_err = None;
+    let mut sound = Vec::new();
     kiwi_test::run_with_input(&mut pce, &script, args.frames, |f, p| {
+        p.drain_audio(&mut sound);
         if args.shots.contains(&f) {
             if let Some(base) = &args.png {
                 let stem = base.file_stem().unwrap_or_default().to_string_lossy();
@@ -81,6 +86,9 @@ fn run(args: &Args) -> anyhow::Result<bool> {
     let dt = start.elapsed().as_secs_f64();
     if let Some(p) = &args.png {
         kiwi_test::write_png(&pce, p)?;
+    }
+    if let Some(p) = &args.wav {
+        kiwi_test::write_wav(&sound, p)?;
     }
     if let Some(p) = &args.bram_out {
         std::fs::write(p, pce.bram())?;

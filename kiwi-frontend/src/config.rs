@@ -25,8 +25,8 @@ pub fn frame_period(lines: u32) -> Duration {
     Duration::from_secs_f64(1.0 / fps(lines))
 }
 
-/// The audio rate: 44.1 kHz (silence until the PSG, M4).
-pub const AUDIO_RATE: u32 = 44_100;
+/// The audio rate: the PSG's 44.1 kHz (`kiwi_core::psg::SAMPLE_RATE`).
+pub const AUDIO_RATE: u32 = kiwi_core::psg::SAMPLE_RATE;
 
 /// Audio ring buffer capacity (0.25 s); audio-clocked pacing keeps it near 0.05 s.
 pub const AUDIO_BUFFERING: crate::audio::Buffering = crate::audio::Buffering { ring_secs: 0.25, target_secs: 0.05 };

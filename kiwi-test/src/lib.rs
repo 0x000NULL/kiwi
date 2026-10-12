@@ -258,6 +258,31 @@ pub fn run_with_input(pce: &mut Pce, script: &InputScript, frames: u32, mut each
     Ok(())
 }
 
+/// Writes stereo 16-bit samples at the PSG's rate as a WAV file.
+pub fn write_wav(samples: &[[i16; 2]], path: &Path) -> anyhow::Result<()> {
+    let rate = kiwi_core::psg::SAMPLE_RATE;
+    let data = (samples.len() * 4) as u32;
+    let mut b = Vec::with_capacity(44 + data as usize);
+    b.extend_from_slice(b"RIFF");
+    b.extend_from_slice(&(36 + data).to_le_bytes());
+    b.extend_from_slice(b"WAVEfmt ");
+    b.extend_from_slice(&16u32.to_le_bytes());
+    b.extend_from_slice(&1u16.to_le_bytes());
+    b.extend_from_slice(&2u16.to_le_bytes());
+    b.extend_from_slice(&rate.to_le_bytes());
+    b.extend_from_slice(&(rate * 4).to_le_bytes());
+    b.extend_from_slice(&4u16.to_le_bytes());
+    b.extend_from_slice(&16u16.to_le_bytes());
+    b.extend_from_slice(b"data");
+    b.extend_from_slice(&data.to_le_bytes());
+    for s in samples {
+        b.extend_from_slice(&s[0].to_le_bytes());
+        b.extend_from_slice(&s[1].to_le_bytes());
+    }
+    std::fs::write(path, b)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

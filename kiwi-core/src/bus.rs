@@ -191,6 +191,7 @@ impl Bus {
             1 => self.vce.write(off, v),
             2 => {
                 self.io_latch = v;
+                self.psg.sync(self.master);
                 self.psg.write(off, v);
             }
             3 => {

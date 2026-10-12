@@ -115,11 +115,10 @@ impl Console {
         self.frame.extend(self.rgba.as_chunks::<4>().0.iter().map(|p| (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32));
     }
 
-    /// Audio made since the last call, stereo frames at `config::AUDIO_RATE`, appended to `out`:
-    /// silence of the emulated length until the PSG (M4).
+    /// Audio made since the last call: the PSG's stereo frames at `config::AUDIO_RATE`, appended
+    /// to `out`.
     pub fn drain_audio(&mut self, out: &mut Vec<[i16; 2]>) {
-        let n = (crate::config::AUDIO_RATE as f64 / crate::config::fps(self.lines_per_frame())).round() as usize;
-        out.extend(std::iter::repeat_n([0i16; 2], n));
+        self.pce.drain_audio(out);
     }
 
     /// The lines of the current frame (262, or 263 with VCE CR bit 2).

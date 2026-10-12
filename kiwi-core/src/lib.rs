@@ -71,7 +71,13 @@ impl Pce {
         while !self.bus.frame_done {
             self.cpu.step(&mut self.bus);
         }
+        self.bus.psg.sync(self.bus.master);
         self.frame += 1;
+    }
+
+    /// The sound made since the last call, stereo at [`psg::SAMPLE_RATE`], appended to `out`.
+    pub fn drain_audio(&mut self, out: &mut Vec<[i16; 2]>) {
+        self.bus.psg.drain(out);
     }
 
     /// The buttons held ([`pad`] bits).
