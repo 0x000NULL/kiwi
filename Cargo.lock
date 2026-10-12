@@ -837,6 +837,7 @@ name = "kiwi-ffi"
 version = "0.0.1"
 dependencies = [
  "kiwi-core",
+ "kiwi-test",
 ]
 
 [[package]]

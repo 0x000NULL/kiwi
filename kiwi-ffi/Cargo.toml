@@ -12,3 +12,6 @@ crate-type = ["rlib"]
 
 [dependencies]
 kiwi-core = { path = "../kiwi-core", features = ["savestate"] }
+
+[dev-dependencies]
+kiwi-test = { path = "../kiwi-test" }

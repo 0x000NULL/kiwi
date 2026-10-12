@@ -290,6 +290,11 @@ impl Psg {
         }
     }
 
+    /// Output samples made since power-on.
+    pub fn samples(&self) -> u64 {
+        self.samples
+    }
+
     /// Moves the samples made so far into `out`.
     pub fn drain(&mut self, out: &mut Vec<[i16; 2]>) {
         out.append(&mut self.out);
