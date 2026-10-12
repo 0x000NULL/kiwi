@@ -13,7 +13,7 @@ reset = 0xE000
 
 [[title.shot]]
 frame = 600
-pending = "M2: awaiting review"
+hash = "f2010322e683aa0b"
 
 [[title]]
 name = "blazing-lazers"
@@ -24,7 +24,7 @@ reset = 0xE000
 
 [[title.shot]]
 frame = 1000
-pending = "M2: awaiting review"
+hash = "49a6c6a93e5264a1"
 
 [[title]]
 name = "r-type"
@@ -35,7 +35,8 @@ reset = 0xE02A
 
 [[title.shot]]
 frame = 450
-pending = "M2: awaiting review"
+hash = "bac5e182a28141e4"
+pending = "M7: horizontal placement (model, unverified)"
 
 [[title]]
 name = "sf2ce"

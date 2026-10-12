@@ -182,7 +182,10 @@ reset:
 main:
     bra main
 
-; Entry (row r, column c): character $180 + (c & 15), palette (r >> 1) & 15. Row 0 carries
+; Entry (row r, column c): character $180 + (c & 15), palette (r >> 1) & 15. Character n has
+; 2-dot stripes of colours n..n+3 (mod 16): colour 0 is transparent, so characters 13-15 carry
+; narrow black (backdrop) stripes and character 0 is an 8-dot black column, every 16 columns; in
+; palette 0 (rows 0-1, 32-33) colour 1 is the text's white, so there those stripes are white. Row 0 carries
 ; "KIWI VDC BG" in palette 0 from column 2; rows 3 and 28 label the two parts of the screen.
 fill_bat:
     lda #0
