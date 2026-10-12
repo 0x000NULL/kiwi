@@ -1,0 +1,10 @@
+hello.pce: Kiwi's own PC Engine HuCard test ROM ("HELLO, KIWI!" and a frame counter in Kiwi's
+own font), the Fruit Basket apps' golden for kiwi-ffi (docs/ffi-v1.3.md in the Kiwi repository:
+through fb_kiwi_create, 60 run_frame calls with no input, a 256 x 240 frame whose FNV-1a 64 is
+d43d374ff677d59d).
+
+Source: tests/roms/hello/hello.s and tests/roms/common/ in the Kiwi repository, assembled with
+WLA-DX v10.7 (wla-huc6280; the pin is scripts/rom-toolchain-pin.txt). WLA-DX is a build tool only;
+none of it is in the ROM.
+
+Copyright (c) 2026 Ethan Aldrich. MIT licensed: see LICENSE.txt beside this file.

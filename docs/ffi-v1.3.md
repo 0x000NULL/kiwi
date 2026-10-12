@@ -1,12 +1,12 @@
-# kiwi-ffi: CORE-ABI mapping (proposed 2026-10-12, for review)
+# kiwi-ffi: CORE-ABI mapping (approved 2026-10-12)
 
 Kiwi's C ABI for the Fruit Basket apps, prefix `fb_kiwi_`, an rlib like every FFI crate
 (fruit-basket-ios `docs/CORE-ABI.md`). Kiwi implements all of v1.0 and v1.1, nothing of v1.2
 (one screen, no touch, no lid) and none of v1.3's PlayStation calls (pads and axes, discs,
 memory cards), plus two Kiwi extras in the "core-specific extras" sense of v1.0
 (`fb_nes_set_zapper`, `fb_gb_set_dmg_palette`). `fb_kiwi_abi_minor()` returns 3: the revision Kiwi
-was mapped against. The extras are the only ABI addition, so they are reviewed
-before the apps pin Kiwi.
+was mapped against. The extras are core-specific, not an ABI revision (approved
+2026-10-12); every exit card runs without either call.
 
 ## What v1.0 / v1.1 mean for Kiwi
 
@@ -52,6 +52,17 @@ void fb_kiwi_set_region(FbCore* core, bool us);
 void fb_kiwi_set_six_button(FbCore* core, bool on);
 ```
 
+Exact semantics, both calls:
+
+| | `fb_kiwi_set_region` | `fb_kiwi_set_six_button` |
+|---|---|---|
+| Default | `true` (US) | `false` (2-button pad) |
+| When it may be called | any time after create, any number of times; NULL is ignored | the same |
+| Takes effect | at once: the next read of port $1000 returns the new bit 6. Games read it while booting, so set it after create and before the first `run_frame`; a change later reaches the game at its next `reset` | at once: the pad port's next read answers as the chosen pad (switching it off drops III-VI there) |
+| `reset` | kept | kept |
+| `state_load` | kept: the app's value wins over the one the state was made with | kept, the same |
+| `state_save` | recorded in the machine but never restored over the host's value | the same |
+
 Why the region is a call: the image's bytes do not say where a card was sold (a No-Intro "(USA)"
 dump is not bit-reversed), and every US exit card (Bonk's Adventure, Blazing Lazers, Neutopia,
 R-Type, Splatterhouse) shows a lockout screen on a PC Engine, while the Japanese SF2'CE runs the
@@ -85,4 +96,5 @@ which the test also checks.
 
 ## History
 
-- 2026-10-12: proposed (M6).
+- 2026-10-12: proposed (M6); approved the same day: the mapping as written,
+  the golden `d43d374ff677d59d`, and the two extras as core-specific extras.
