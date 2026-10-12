@@ -5,7 +5,7 @@
 //! console" slot: a dashed outline showing the code of the game last played. Right: the
 //! television (`assets/drawings/tv-library.svg`) with the selected card's box standing behind it
 //! and the game's 4:3 picture on its screen at 1x, then title, details and the buttons. A box's
-//! code is the card's size (`384K`); its label says `PCE`.
+//! code is the card's CRC32 (`glue::code_of`); its label says `PCE`.
 //!
 //! Driven like every screen: `update(&input, &library)` then `render(&mut canvas, &library)`.
 //! Layout is recomputed on every render and remembered (cell rectangles, columns, buttons) so
@@ -1588,17 +1588,18 @@ mod tests {
         assert_eq!(s.columns(), 2);
     }
 
-    /// The library the review renders show: HuCards (their sizes), three with pictures.
+    /// The library the review renders show: HuCards (illustrative codes, not the cards' CRCs), three
+    /// with pictures.
     pub fn sample_library() -> Library {
         let dir = PathBuf::from("Games");
         let list = [
-            ("Bonk's Adventure", "USA", "384K"),
-            ("Blazing Lazers", "USA", "384K"),
-            ("Neutopia", "USA", "384K"),
-            ("R-Type", "USA", "512K"),
-            ("Splatterhouse", "USA", "512K"),
-            ("Street Fighter II' - Champion Edition", "Japan", "2560K"),
-            ("Alien Crush", "USA", "256K"),
+            ("Bonk's Adventure", "USA", "6A0F1D2C"),
+            ("Blazing Lazers", "USA", "B4A1B0F6"),
+            ("Neutopia", "USA", "9C49EF11"),
+            ("R-Type", "USA", "CEC3A2D1"),
+            ("Splatterhouse", "USA", "3B1BE4E7"),
+            ("Street Fighter II' - Champion Edition", "Japan", "D15CB6BB"),
+            ("Alien Crush", "USA", "60EDF4E1"),
         ];
         let mut entries: Vec<LibraryEntry> = list
             .iter()

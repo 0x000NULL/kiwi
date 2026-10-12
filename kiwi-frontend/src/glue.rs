@@ -193,9 +193,9 @@ impl Console {
         self.picture_0rgb().into_iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, p as u8]).collect()
     }
 
-    /// The card's size, the library's code (`384K`).
+    /// The card's CRC32, the library's code (`C3FCF4A2`).
     pub fn code(&self) -> String {
-        code_of(self.pce.bus.card.as_ref().map_or(0, |c| c.rom.len()))
+        code_of(self.pce.bus.card.as_ref().map_or(&[], |c| &c.rom[..]))
     }
 
     /// The BRAM was written since the last call.
@@ -293,9 +293,23 @@ pub fn scan_slots(rom: &Path) -> crate::slots::SlotSet {
     PCE_SLOTS.scan(rom)
 }
 
-/// A card's size as the library's code: `384K`, `2560K`.
-pub fn code_of(rom_len: usize) -> String {
-    format!("{}K", rom_len / 1024)
+/// A card's code in the library: the CRC32 of its data (the copier header stripped, in PC Engine
+/// byte order), eight hex digits, the number the dump lists know a HuCard by (HuCards carry no
+/// serial of their own).
+pub fn code_of(rom: &[u8]) -> String {
+    format!("{:08X}", crc32(rom))
+}
+
+/// CRC-32 (IEEE 802.3, reflected, polynomial EDB88320).
+pub fn crc32(data: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for &b in data {
+        crc ^= b as u32;
+        for _ in 0..8 {
+            crc = (crc >> 1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg());
+        }
+    }
+    !crc
 }
 
 /// The library's save id: every card may use the backup RAM.
@@ -321,7 +335,7 @@ pub fn system_tag() -> &'static str {
 pub const CAPTURE_FRAMES: u32 = 600;
 
 /// The library's view of the PC Engine: `.pce` HuCards and `.zip` files holding one, the card's
-/// size, slot pictures, and title captures run headless.
+/// CRC32, slot pictures, and title captures run headless.
 pub struct PcePlatform;
 
 /// A 256x192 BGR555 picture as art.
@@ -343,10 +357,10 @@ impl Platform for PcePlatform {
         let file_len = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
         match kiwi_test::open(path) {
             Ok(pce) => {
-                let rom_len = pce.bus.card.as_ref().map_or(0, |c| c.rom.len());
+                let rom = pce.bus.card.as_ref().map_or(&[][..], |c| &c.rom[..]);
                 let info = RomInfo {
-                    rom_len: rom_len as u64,
-                    code: code_of(rom_len),
+                    rom_len: rom.len() as u64,
+                    code: code_of(rom),
                     version: 0,
                     save: save_kind(),
                     header_title: String::new(),
@@ -471,7 +485,8 @@ pub mod tests {
         let got = scan_collect(std::slice::from_ref(&dir), &[], &PcePlatform);
         assert_eq!(got.len(), 3, "{got:?}");
         let good = got.iter().find(|e| e.title == "Hello Test").expect("the card");
-        assert_eq!((good.subtitle.as_str(), good.code.as_str(), good.save.as_str()), ("USA", "8K", "bram"));
+        assert_eq!((good.subtitle.as_str(), good.code.as_str(), good.save.as_str()), ("USA", code_of(HELLO).as_str(), "bram"));
+        assert_eq!(good.rom_len, HELLO.len() as u64);
         assert!(got.iter().find(|e| e.title == "Zipped").unwrap().unreadable.is_none(), "the zip's card");
         assert!(got.iter().find(|e| e.path.ends_with("Tiny.pce")).unwrap().unreadable.is_some());
         assert_eq!(PcePlatform.probe_system(&dir.join("Tiny.pce")).1, "", "an unreadable image has no tag");
@@ -579,7 +594,8 @@ pub mod tests {
         assert_eq!(bgr555(0xFF0000), 0x001F);
         assert_eq!(bgr555(0x0000FF), 0x7C00);
         assert_eq!((save_name("bram"), save_name("none")), ("backup RAM", "no save"));
-        assert_eq!(code_of(384 * 1024), "384K");
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926, "the CRC-32 check value");
+        assert_eq!(code_of(b"123456789"), "CBF43926");
     }
 
     #[test]
