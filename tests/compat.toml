@@ -47,7 +47,7 @@ reset = 0xE000
 
 [[title.shot]]
 frame = 2600
-pending = "M5: review (the SF2 mapper's fight demo)"
+hash = "2937c9fedc86e6bd"
 
 [[title]]
 name = "neutopia"
@@ -59,7 +59,7 @@ input = "neutopia-start.toml"
 
 [[title.shot]]
 frame = 3000
-pending = "M5: review (the opening room)"
+hash = "7dc47ff0838a0349"
 
 [[title]]
 name = "splatterhouse"
@@ -70,4 +70,4 @@ reset = 0xE000
 
 [[title.shot]]
 frame = 900
-pending = "M5: review (the attract demo)"
+hash = "d16c64e1aebcdf32"
