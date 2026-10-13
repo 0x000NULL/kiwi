@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## v1.0.0 — 2026-10-13
 
-Kiwi's first release will be v1.0.0 (no public release before it).
+Kiwi's first public release.
 
 - HuCards (`.pce`, a `.zip` holding one; copier headers stripped, raw TurboGrafx dumps turned
   around), including Street Fighter II' Champion Edition's 2.5 MB mapper. No BIOS, ever.

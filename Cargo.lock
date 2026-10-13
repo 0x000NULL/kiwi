@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "kiwi-core"
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
  "bincode",
  "serde",
@@ -834,7 +834,7 @@ dependencies = [
 
 [[package]]
 name = "kiwi-ffi"
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
  "kiwi-core",
  "kiwi-test",
@@ -842,7 +842,7 @@ dependencies = [
 
 [[package]]
 name = "kiwi-frontend"
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "basket-app",
@@ -865,7 +865,7 @@ dependencies = [
 
 [[package]]
 name = "kiwi-test"
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "clap",
