@@ -4,6 +4,10 @@ Every test ROM and title checked, with its result. Each failure states its cause
 `tests/golden.toml` (test ROMs) and `tests/compat.toml` (titles, with xxh3 frame checkpoints); a
 golden is pinned only after its PNG has been reviewed.
 
+**Shipped: v1.0.0 (2026-10-13)**, this page's state. The apps draw Kiwi's frames at full height
+from Android v0.6.0 and TestFlight 0.8.0 (they had taken 224-242-line frames for interlace; see
+"Picture shape").
+
 **Summary (2026-10-12, M7):** the HuC6280 passes the 65C02 SingleStepTests on the shared subset
 (all 2,089,975 cases) and hand-derived tests of every Hudson instruction and cycle count, now
 with pcetech.txt's VDC/VCE access cycle. Kiwi's own ROMs (timer, VDC sprites and background,
@@ -184,6 +188,12 @@ clocks of the line, so all three give one shape, about 292.6 x 240: a television
 picture inside its overscan, not stretched to the edges. Integer scaling steps the lines (2x of
 240 lines is 585 x 480); Fill keeps the shape. Slot pictures, thumbnails and library art are a
 fixed 4:3 256 x 192 copy (box-averaged), as in every Fruit Basket app.
+
+In the apps (kiwi-ffi, max 512 x 263, overscan and no interlace), a frame is drawn at full height:
+before shipping, both apps took any frame taller than half the core's max height for interlace (a
+rule made for the SNES) and drew Kiwi's 224-242-line frames at half height. They fixed it on
+their side (iOS 2a36f85, Android a8d5d5a: interlaced only over 1.5x the base height) before
+Android v0.6.0 and TestFlight 0.8.0; Kiwi did not change.
 
 ## Backup RAM (M3)
 

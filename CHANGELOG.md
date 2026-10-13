@@ -2,7 +2,8 @@
 
 ## v1.0.0 — 2026-10-13
 
-Kiwi's first public release.
+Kiwi's first public release. Shipped on the Fruit Basket site feed and in launcher v1.4.0; in the
+apps from Android v0.6.0 and TestFlight 0.8.0 (build 20261013.0351).
 
 - HuCards (`.pce`, a `.zip` holding one; copier headers stripped, raw TurboGrafx dumps turned
   around), including Street Fighter II' Champion Edition's 2.5 MB mapper. No BIOS, ever.
