@@ -192,7 +192,7 @@ fixed 4:3 256 x 192 copy (box-averaged), as in every Fruit Basket app.
 In the apps (kiwi-ffi, max 512 x 263, overscan and no interlace), a frame is drawn at full height:
 before shipping, both apps took any frame taller than half the core's max height for interlace (a
 rule made for the SNES) and drew Kiwi's 224-242-line frames at half height. They fixed it on
-their side (iOS 2a36f85, Android a8d5d5a: interlaced only over 1.5x the base height) before
+their side (iOS 2d7ca0d, Android 9b41966: interlaced only over 1.5x the base height) before
 Android v0.6.0 and TestFlight 0.8.0; Kiwi did not change.
 
 ## Backup RAM (M3)
@@ -265,9 +265,9 @@ interrupt's position within the line ("Known differences"); SuperGrafx and CD-RO
 `scripts/bench-m8.sh ROMS` builds `--profile dist` and runs `kiwi --bench` on each title, best of
 two runs, to a fixed frame from power-on (Neutopia with its slot-save walk, 11400 frames; the others
 3000 with no input), checking the frame hash on every run. Gate: p99 <= 16.7 ms and fps >= 60.05.
-**The M8 gate passed on Apple Silicon (A18 Pro, 2026-10-12, c02aa20):** 6 of 6, best of two
+**The M8 gate passed on Apple Silicon (A18 Pro, 2026-10-12, 9accfd1):** 6 of 6, best of two
 under dist, every hash matching; p99 0.94-1.09 ms, 1460-1742 fps (on the Mac).
-On the Windows development PC (2026-10-12, 17d5f9e), all six pass too:
+On the Windows development PC (2026-10-12, 7cf0808), all six pass too:
 
 | Title | Hash | fps (best) | p99 |
 |---|---|---|---|

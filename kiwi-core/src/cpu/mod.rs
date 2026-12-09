@@ -2,7 +2,7 @@
 //! 21-bit physical space) and the two clock speeds. The on-chip timer, interrupt controller and
 //! PSG live on the bus side (`crate::bus`), which owns their registers at physical $1FEC00-$1FF7FF.
 //!
-//! Based on a copy of Crabapple's 6502 (`nes-core/src/cpu` at 5d24f35, see docs/CLEAN-ROOM.md).
+//! Based on a copy of Crabapple's 6502 (`nes-core/src/cpu` at b3071eb, see docs/CLEAN-ROOM.md).
 //! The NES core is bus-cycle exact; the HuC6280's documentation gives cycle counts per
 //! instruction, not per bus cycle, so this core is table-driven instead: every instruction adds its
 //! count from Hudson's HuC6280 Software Manual ("Number of Cycles", SS-17 to SS-108) to the bus

@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: cargo test + test ROMs
+    # GitHub-hosted only: this repository is public and never uses self-hosted runners.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test data directory (outside the workspace)
+        run: echo "KIWI_TESTS_DIR=$RUNNER_TEMP/kiwi-tests" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim, aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: System libraries (ALSA, udev) for the frontend; cmake and a C compiler for WLA-DX
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev curl git cmake build-essential
+      - name: Cache the test data and WLA-DX
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/kiwi-tests
+          key: kiwi-tests-${{ hashFiles('scripts/fetch-tests.sh', 'scripts/sst-pin.txt', 'scripts/rom-toolchain-pin.txt') }}
+      - name: Own test ROMs (WLA-DX v10.7 from its pinned source) come out as committed
+        run: |
+          sh scripts/build-test-roms.sh "$KIWI_TESTS_DIR"
+          git diff --exit-code -- tests/roms/bin
+          test -z "$(git status --porcelain -- tests/roms/bin)"
+      - name: Test data (65x02 SingleStepTests, pinned)
+        run: sh scripts/fetch-tests.sh "$KIWI_TESTS_DIR"
+      - name: cargo test
+        env:
+          KIWI_TESTS_REQUIRED: "1"
+        run: cargo test --workspace --locked
+      - name: kiwi-ffi for iOS (device and simulator)
+        # CORE-ABI: the rlib the Fruit Basket iOS app links must build for both.
+        run: |
+          cargo build --locked -p kiwi-ffi --target aarch64-apple-ios
+          cargo build --locked -p kiwi-ffi --target aarch64-apple-ios-sim
+      - name: kiwi-ffi for Android (check)
+        # Keeps the rlib the Android app links buildable; a check needs no NDK linker.
+        run: cargo check --locked -p kiwi-ffi --target aarch64-linux-android

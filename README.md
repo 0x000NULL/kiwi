@@ -7,13 +7,14 @@ No BIOS, ever: HuCards need none.
 Fruit Basket launcher v1.4.0 and its site feed, and in the Fruit Basket apps (Android v0.6.0,
 TestFlight 0.8.0). What changed is in `CHANGELOG.md`; how to start, in `QUICKSTART.md`.
 Compatibility is in `docs/COMPAT.md`, the sources Kiwi is written from are in
-`docs/CLEAN-ROOM.md`, and the state of the work is in `PROGRESS.md`.
+`docs/CLEAN-ROOM.md`, and building, testing and the project's rules are in `CONTRIBUTING.md`.
 
 ```
 cargo run --release -p kiwi-frontend -- --headless --frames 60 --dump out.png <card.pce>
 ```
 
-MIT licensed.
+MIT licensed (see `LICENSE`). The Fruit Basket and Kiwi names, marks and icons are not covered
+by the MIT License; see `NOTICE`.
 
 ## Credits
 
