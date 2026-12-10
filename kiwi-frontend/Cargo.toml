@@ -32,7 +32,7 @@ windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 basket-ui = { git = "https://github.com/0x000NULL/fruit-basket", tag = "v0.6.0", features = ["testing"] }
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [build-dependencies]
 basket-build = { git = "https://github.com/0x000NULL/fruit-basket", tag = "v0.6.0" }

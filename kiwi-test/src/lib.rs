@@ -56,7 +56,7 @@ pub fn read_card(path: &Path) -> anyhow::Result<Vec<u8>> {
     if ext == "zip" {
         let file = std::fs::File::open(path).map_err(|e| ctx(&e))?;
         let mut zip = zip::ZipArchive::new(file).map_err(|e| ctx(&e))?;
-        let mut names: Vec<String> = zip.file_names().filter(|n| n.to_ascii_lowercase().ends_with(".pce")).map(str::to_owned).collect();
+        let mut names: Vec<String> = zip.file_names().flatten().filter(|n| n.to_ascii_lowercase().ends_with(".pce")).map(String::from).collect();
         names.sort();
         let Some(name) = names.first() else { anyhow::bail!("{}: no .pce inside the zip", path.display()) };
         let mut f = zip.by_name(name).map_err(|e| ctx(&e))?;
