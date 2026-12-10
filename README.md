@@ -1,5 +1,13 @@
 # Kiwi
 
+Kiwi is a PC Engine and TurboGrafx-16 emulator for Windows, macOS and Linux, part of Fruit Basket: 14 console emulators and one launcher; no BIOS file needed.
+
+<img src="docs/media/hero.gif" alt="Kiwi running Bonk's Adventure" width="480">
+
+[![Download the Fruit Basket launcher](https://img.shields.io/badge/download-Fruit%20Basket%20launcher-c0392b)](https://projects.ethanaldrich.net/fruit-basket/launcher/)
+
+Or download Kiwi alone: https://projects.ethanaldrich.net/fruit-basket/kiwi/ · Compatibility list: https://projects.ethanaldrich.net/fruit-basket/kiwi/compat.txt.html
+
 Fruit Basket No. 18: a from-scratch PC Engine / TurboGrafx-16 emulator in Rust, for HuCards.
 No BIOS, ever: HuCards need none.
 
