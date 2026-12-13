@@ -1,6 +1,6 @@
 # Kiwi
 
-Kiwi is a PC Engine and TurboGrafx-16 emulator for Windows, macOS and Linux, part of Fruit Basket: 14 console emulators and one launcher; no BIOS file needed.
+Kiwi is a PC Engine and TurboGrafx-16 emulator for Windows, macOS and Linux, part of Fruit Basket: 15 console emulators and one launcher; no BIOS file needed.
 
 <img src="docs/media/hero.gif" alt="Kiwi running Bonk's Adventure" width="480">
 
