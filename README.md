@@ -8,14 +8,15 @@ Kiwi is a PC Engine and TurboGrafx-16 emulator for Windows, macOS and Linux, par
 
 Or download Kiwi alone: https://projects.ethanaldrich.net/fruit-basket/kiwi/ · Compatibility list: https://projects.ethanaldrich.net/fruit-basket/kiwi/compat.txt.html
 
-Fruit Basket No. 18: a from-scratch PC Engine / TurboGrafx-16 emulator in Rust, for HuCards.
-No BIOS, ever: HuCards need none.
+Kiwi is Fruit Basket No. 18. It's a from-scratch PC Engine / TurboGrafx-16 emulator in Rust, for HuCards. HuCards
+don't need a BIOS, so Kiwi doesn't use one.
 
-**v1.0.0 (2026-10-13)** is out: on the desktop (Windows, Linux, macOS x64 and arm64) through the
-Fruit Basket launcher v1.4.0 and its site feed, and in the Fruit Basket apps (Android v0.6.0,
-TestFlight 0.8.0). What changed is in `CHANGELOG.md`; how to start, in `QUICKSTART.md`.
-Compatibility is in `docs/COMPAT.md`, the sources Kiwi is written from are in
-`docs/CLEAN-ROOM.md`, and building, testing and the project's rules are in `CONTRIBUTING.md`.
+v1.0.0 came out on 2026-10-13. On the desktop (Windows, Linux, macOS x64 and arm64) you get it through the Fruit
+Basket launcher v1.4.0 and its site feed. It's also in the Fruit Basket apps (Android v0.6.0, TestFlight 0.8.0).
+
+`QUICKSTART.md` is how to start, and `CHANGELOG.md` is what changed. Compatibility is in `docs/COMPAT.md`, the
+sources Kiwi is written from are in `docs/CLEAN-ROOM.md`, and building, testing and the project's rules are in
+`CONTRIBUTING.md`.
 
 ```
 cargo run --release -p kiwi-frontend -- --headless --frames 60 --dump out.png <card.pce>
