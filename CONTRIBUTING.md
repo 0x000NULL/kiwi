@@ -1,37 +1,37 @@
 # Contributing to Kiwi
 
 Kiwi is a from-scratch PC Engine / TurboGrafx-16 emulator in Rust for HuCards, Fruit Basket
-No. 18. Its siblings share its layout: Pear and Fig were the templates for the workspace, the
+No. 18. The other fruits share its layout. Pear and Fig were the templates for the workspace, the
 test harness, CI, the docs, releases and the FFI, and Crabapple supplied the 6502 that became the
 HuC6280. CD-ROM² and SuperGrafx come after v1.0. `docs/COMPAT.md` lists every test and title with
-its result; `docs/CLEAN-ROOM.md` records the sources, crates, tools and exposures.
+its result, and `docs/CLEAN-ROOM.md` records the sources, crates, tools and exposures.
 
 ## Ground rules
 
-- **Clean room.** Kiwi is written from Hudson's HuC6280/HuC6270/HuC6260/PSG manuals, pcetech.txt,
-  the archived pcedev / Magic Kit / HuC docs, the WDC 65C02 datasheet, test-ROM sources and the
-  65C02 SingleStepTests only. The source of Mednafen, Geargrafx, ares, MAME's pce, Magic Engine,
-  Ootake, HuExpress/Hu-Go!, BizHawk or any other PC Engine emulator (FPGA cores too) is
-  off-limits: no source, no diffs. Code searches list emulator paths: never open them. A
-  contribution that is derived from one of them cannot be accepted.
-- **HuCards only. No BIOS, ever.** `.pce`, the copier header stripped, also inside a `.zip` in
-  the frontend; raw TurboGrafx dumps (bit-reversed) are detected and turned around at load.
-  CD-ROM² and SuperGrafx (`.sgx`) are out of scope for v1.0. Never ask for a BIOS.
-- **No per-game hacks** without a documented justification in `docs/COMPAT.md`.
-- **Gates are gates.** A milestone is done only when its gate passes headless through
-  `cargo test`. Never weaken, skip or special-case a test.
-- **Goldens are pinned only after review** of a contact sheet of the PNGs.
-- **ROMs are never committed** (except Kiwi's own, `tests/roms/bin`). `KIWI_TESTS_DIR` holds the
-  test data (`scripts/fetch-tests.*`); `KIWI_ROMS` points at your own copies of the HuCards in
-  `docs/COMPAT.md` (sha1s in a `MANIFEST`). Kiwi reads them and never writes beside them; tests
-  that need them skip when the variable is unset.
-- **Branding.** Read `docs/branding/README.txt` before touching any UI, README, icon, window
-  title or about screen: a 16 x 16 sprite at whole-number scales only, never smoothed; Silkscreen
-  at multiples of 8 px over a game; the mark only where no game is. The names and marks are not
-  MIT-licensed (see `NOTICE`).
-- **Mobile is the long-term target.** iOS forbids a JIT, so the interpreter is the mobile engine.
+- Kiwi is clean-room. It's written from Hudson's HuC6280/HuC6270/HuC6260/PSG manuals,
+  pcetech.txt, the archived pcedev / Magic Kit / HuC docs, the WDC 65C02 datasheet, test-ROM
+  sources and the 65C02 SingleStepTests only. The source of Mednafen, Geargrafx, ares, MAME's
+  pce, Magic Engine, Ootake, HuExpress/Hu-Go!, BizHawk or any other PC Engine emulator (FPGA
+  cores too) is off-limits. That means no source and no diffs. Code searches will list emulator
+  paths. Don't open them. I can't accept a contribution that's derived from one of them.
+- HuCards only, and no BIOS. The format is `.pce` with the copier header stripped, also inside a
+  `.zip` in the frontend. Raw TurboGrafx dumps (bit-reversed) are detected and turned around at
+  load. CD-ROM² and SuperGrafx (`.sgx`) are out of scope for v1.0. Never ask for a BIOS.
+- No per-game hacks without a documented justification in `docs/COMPAT.md`.
+- A milestone is done only when its gate passes headless through `cargo test`. Don't weaken, skip
+  or special-case a test.
+- Goldens are pinned only after a contact sheet of the PNGs has been reviewed.
+- ROMs are never committed (except Kiwi's own, `tests/roms/bin`). `KIWI_TESTS_DIR` holds the test
+  data (`scripts/fetch-tests.*`); `KIWI_ROMS` points at your own copies of the HuCards in
+  `docs/COMPAT.md` (sha1s in a `MANIFEST`). Kiwi only reads them and never writes next to them.
+  Tests that need them are skipped when the variable isn't set.
+- Read `docs/branding/README.txt` before touching any UI, README, icon, window title or about
+  screen: a 16 x 16 sprite at whole-number scales only, never smoothed; Silkscreen at multiples
+  of 8 px over a game; the mark only where no game is. The names and marks are not MIT-licensed
+  (see `NOTICE`).
+- Mobile is the long-term target. iOS forbids a JIT, so the interpreter is the mobile engine.
   Keep the CPU, the VDC and the bus allocation-free and table-driven.
-- **Commits** are signed. Regressions block.
+- Commits are signed. A change that causes a regression doesn't go in.
 
 ## Layout
 

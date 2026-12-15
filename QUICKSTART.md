@@ -1,22 +1,22 @@
 # Kiwi: quick start
 
-Kiwi is a PC Engine / TurboGrafx-16 emulator, Fruit Basket No. 18. It has its own library, a
-pause panel, save-state slots, rewind, fast-forward and resume where you left off. It plays
-HuCards: a `.pce` image (with or without the 512-byte copier header; raw TurboGrafx dumps are
-detected and turned around), or a `.zip` holding one. No BIOS file is needed, ever: HuCards need
-none. CD-ROM² and SuperGrafx games are not supported.
+Kiwi is a PC Engine / TurboGrafx-16 emulator, Fruit Basket No. 18. It has its own library, a pause
+panel, save-state slots, rewind, fast-forward and resume where you left off. It plays HuCards: a
+`.pce` image (with or without the 512-byte copier header; raw TurboGrafx dumps are detected and
+turned around), or a `.zip` holding one. You don't need a BIOS file, because HuCards don't use
+one. CD-ROM² and SuperGrafx games are not supported.
 
 ## Run it
 
-- **Windows**: unzip, then double-click `kiwi.exe` or run it from a terminal.
-- **macOS** (x64 and arm64): run `tar xzf kiwi-*.tar.gz`, then `./kiwi`.
+- Windows: unzip, then double-click `kiwi.exe` or run it from a terminal.
+- macOS (x64 and arm64): run `tar xzf kiwi-*.tar.gz`, then `./kiwi`.
   - The binary isn't notarised, so the first launch may need *System Settings › Privacy &
     Security › Open Anyway*.
-- **Linux**: run `tar xzf kiwi-*.tar.gz`, then `./kiwi`. It needs ALSA (`libasound2`) and an X11
-  or XWayland display.
+- Linux: run `tar xzf kiwi-*.tar.gz`, then `./kiwi`. It needs ALSA (`libasound2`) and an X11 or
+  XWayland display.
 
-With no arguments the **library** opens. Add your game folder in *Settings › System*, or give it
-on the command line:
+If you run it with no arguments, the library opens. Add your game folder in *Settings › System*,
+or give it on the command line:
 
 ```
 kiwi --library "D:\Games\PC Engine"
@@ -38,9 +38,9 @@ PC Engine otherwise. If a US card shows only a lockout screen, add "(USA)" to it
 
 ## The picture
 
-The PC Engine draws at three dot clocks (256, 341 or 512 dots a line); all of them fill the same
-TV picture, about 292 x 240 square pixels, so Kiwi shows every game at that shape. Integer
-scaling scales the lines by whole steps.
+The PC Engine draws at three dot clocks (256, 341 or 512 dots a line). All of them fill the same
+TV picture, about 292 x 240 square pixels, so Kiwi shows every game at that shape. Integer scaling
+scales the lines by whole steps.
 
 ## Keys (defaults, rebindable in Settings)
 
@@ -55,15 +55,15 @@ Esc pause, Tab fast-forward, Backspace (held) rewind, N frame step (paused), F5 
 load state, F2 the states screen, F6 write the backup RAM now, F4 reset, F11 full screen, F12
 screenshot. On a gamepad, Guide pauses, or hold Select and Start together for a second.
 
-The Avenue Pad 6 (six buttons, for Street Fighter II' Champion Edition) is off by default:
-*Settings › System › Controller*. Games not made for it can misread it.
+The Avenue Pad 6 (six buttons, for Street Fighter II' Champion Edition) is off by default. The
+switch is in *Settings › System › Controller*. Games not made for it can misread it.
 
 ## Files
 
-Battery saves go in the backup RAM (the 2 KB of the Tennokoe 2 / TurboBooster Plus / CD unit),
-one per game: `<data dir>/kiwi/bram/<game>.brm` (`%APPDATA%\kiwi\bram` on Windows). Save states
-sit beside the card as `<game>.s<N>.state`, each with a picture; slot 9 is the resume point. A
-save state never rolls the backup RAM back.
+Battery saves go in the backup RAM (the 2 KB of the Tennokoe 2 / TurboBooster Plus / CD unit), one
+per game: `<data dir>/kiwi/bram/<game>.brm` (`%APPDATA%\kiwi\bram` on Windows). Save states go
+next to the card as `<game>.s<N>.state`, each with a picture. Slot 9 is the resume point. A save
+state never rolls the backup RAM back.
 
 ## What runs
 
