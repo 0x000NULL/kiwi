@@ -1,19 +1,22 @@
 # Contributing to Kiwi
 
-Kiwi is a from-scratch PC Engine / TurboGrafx-16 emulator in Rust for HuCards, Fruit Basket
-No. 18. The other fruits share its layout. Pear and Fig were the templates for the workspace, the
-test harness, CI, the docs, releases and the FFI, and Crabapple supplied the 6502 that became the
-HuC6280. CD-ROM² and SuperGrafx come after v1.0. `docs/COMPAT.md` lists every test and title with
-its result, and `docs/SOURCES.md` records the sources, crates, tools and exposures.
+Kiwi is a PC Engine / TurboGrafx-16 emulator for HuCards, written from scratch in Rust. It's Fruit Basket
+No. 18. The other fruits share its layout. Pear and Fig were the templates for the workspace, the test
+harness, CI, the docs, releases and the FFI. Crabapple supplied the 6502 that became the HuC6280. CD-ROM² and
+SuperGrafx come after v1.0. `docs/COMPAT.md` lists every test and title with its result. `docs/SOURCES.md`
+records the sources, crates, tools and exposures.
 
 ## Ground rules
 
-- Kiwi is written from Hudson's HuC6280/HuC6270/HuC6260/PSG manuals,
-  pcetech.txt, the archived pcedev / Magic Kit / HuC docs, the WDC 65C02 datasheet, test-ROM
-  sources and the 65C02 SingleStepTests only. The source of Mednafen, Geargrafx, ares, MAME's
-  pce, Magic Engine, Ootake, HuExpress/Hu-Go!, BizHawk or any other PC Engine emulator (FPGA
-  cores too) is off-limits. That means no source and no diffs. Code searches will list emulator
-  paths. Don't open them. I can't accept a contribution that's derived from one of them.
+- Kiwi is written from these sources only:
+  - Hudson's HuC6280/HuC6270/HuC6260/PSG manuals
+  - pcetech.txt, and the archived pcedev / Magic Kit / HuC docs
+  - the WDC 65C02 datasheet
+  - test-ROM sources and the 65C02 SingleStepTests
+
+  The source of Mednafen, Geargrafx, ares, MAME's pce, Magic Engine, Ootake, HuExpress/Hu-Go!, BizHawk or
+  any other PC Engine emulator (FPGA cores too) is off-limits. That means no source and no diffs. Code
+  searches will list emulator paths. Don't open them. I can't accept a contribution that's derived from one of them.
 - HuCards only, and no BIOS. The format is `.pce` with the copier header stripped, also inside a
   `.zip` in the frontend. Raw TurboGrafx dumps (bit-reversed) are detected and turned around at
   load. CD-ROM² and SuperGrafx (`.sgx`) are out of scope for v1.0. Never ask for a BIOS.
@@ -22,13 +25,16 @@ its result, and `docs/SOURCES.md` records the sources, crates, tools and exposur
   or special-case a test.
 - Goldens are pinned only after a contact sheet of the PNGs has been reviewed.
 - ROMs are never committed (except Kiwi's own, `tests/roms/bin`). `KIWI_TESTS_DIR` holds the test
-  data (`scripts/fetch-tests.*`); `KIWI_ROMS` points at your own copies of the HuCards in
-  `docs/COMPAT.md` (sha1s in a `MANIFEST`). Kiwi only reads them and never writes next to them.
+  data (`scripts/fetch-tests.*`). `KIWI_ROMS` points at your own copies of the HuCards in
+  `docs/COMPAT.md`, with sha1s in a `MANIFEST`. Kiwi only reads them and never writes next to them.
   Tests that need them are skipped when the variable isn't set.
 - Read `docs/branding/README.txt` before touching any UI, README, icon, window title or about
-  screen: a 16 x 16 sprite at whole-number scales only, never smoothed; Silkscreen at multiples
-  of 8 px over a game; the mark only where no game is. The names and marks are not MIT-licensed
-  (see `NOTICE`).
+  screen. In short:
+  - a 16 x 16 sprite at whole-number scales only, never smoothed
+  - Silkscreen at multiples of 8 px over a game
+  - the mark only where no game is
+
+  The names and marks are not MIT-licensed (see `NOTICE`).
 - Mobile is the long-term target. iOS forbids a JIT, so the interpreter is the mobile engine.
   Keep the CPU, the VDC and the bus allocation-free and table-driven.
 - Commits are signed. A change that causes a regression doesn't go in.
@@ -104,22 +110,25 @@ On Linux and macOS, `sh scripts/fetch-tests.sh tools/tests` and
 `sh scripts/build-test-roms.sh tools/tests` do what the `.ps1` scripts do.
 `KIWI_TESTS_REQUIRED=1` turns a "KIWI_TESTS_DIR unset" skip into a failure (CI sets it). Run
 `.ps1` scripts with `pwsh -File`. A Windows exe given an MSYS path with an apostrophe
-(`/c/.../Bonk's ...`) fails: pass a Windows path. Linux builds need the ALSA and udev headers
+(`/c/.../Bonk's ...`) fails. Pass a Windows path. Linux builds need the ALSA and udev headers
 (`libasound2-dev libudev-dev`).
 
 ## Shared docs
 
-The fruit-basket repository's `docs/` (ECOSYSTEM, LAUNCHER-CONTRACT, RELEASING, DEPS) cover
-re-pins, releases and launcher flags. The frontend uses basket-ui/basket-app/basket-build at tag
-v0.6.0 (never edited from here). CORE-ABI is defined in the fruit-basket-ios repository's
-`docs/CORE-ABI.md`; Fig's v1.3 mapping is in the fig repository's `docs/ffi-v1.3.md`. Any ABI
+The fruit-basket repository's `docs/` cover re-pins, releases and launcher flags: ECOSYSTEM,
+LAUNCHER-CONTRACT, RELEASING, DEPS. The frontend uses basket-ui/basket-app/basket-build at tag v0.6.0, never
+edited from here. CORE-ABI is defined in the fruit-basket-ios repository's `docs/CORE-ABI.md`. Fig's v1.3
+mapping is in the fig repository's `docs/ffi-v1.3.md`. Any ABI
 change is a new CORE-ABI revision.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on GitHub-hosted runners on every push and pull request. It
-builds WLA-DX v10.7 from its pinned source and the own ROMs (bin/ must come out byte for byte as
-committed), fetches the SST (both cached between runs), runs `cargo test --workspace` with
-`KIWI_TESTS_REQUIRED=1`, builds kiwi-ffi for aarch64-apple-ios(-sim) and checks it for
-aarch64-linux-android. `release.yml` runs the tests, then builds the four player packages; only a
-`v*` tag publishes a release, with `.sha256` files and `hello.pce` with its NOTICE and LICENSE.
+`.github/workflows/ci.yml` runs on GitHub-hosted runners on every push and pull request. It:
+- builds WLA-DX v10.7 from its pinned source, then the own ROMs (bin/ must come out byte for byte as
+  committed)
+- fetches the SST (WLA-DX and the SST are cached between runs)
+- runs `cargo test --workspace` with `KIWI_TESTS_REQUIRED=1`
+- builds kiwi-ffi for aarch64-apple-ios(-sim) and checks it for aarch64-linux-android
+
+`release.yml` runs the tests, then builds the four player packages. Only a `v*` tag publishes a release. It
+comes with `.sha256` files, and `hello.pce` with its NOTICE and LICENSE.

@@ -1,6 +1,7 @@
 # Kiwi
 
-Kiwi is a PC Engine and TurboGrafx-16 emulator for Windows, macOS and Linux, part of Fruit Basket: 15 console emulators and one launcher; no BIOS file needed.
+Kiwi is a PC Engine and TurboGrafx-16 emulator for Windows, macOS and Linux. It's part of Fruit Basket: 15
+console emulators and one launcher. No BIOS file needed.
 
 <img src="docs/media/hero.gif" alt="Kiwi running Bonk's Adventure" width="480">
 
@@ -8,14 +9,15 @@ Kiwi is a PC Engine and TurboGrafx-16 emulator for Windows, macOS and Linux, par
 
 Or download Kiwi alone: https://projects.ethanaldrich.net/fruit-basket/kiwi/ · Compatibility list: https://projects.ethanaldrich.net/fruit-basket/kiwi/compat.txt.html
 
-Kiwi is Fruit Basket No. 18. It's a from-scratch PC Engine / TurboGrafx-16 emulator in Rust, for HuCards. HuCards
-don't need a BIOS, so Kiwi doesn't use one.
+Kiwi is Fruit Basket No. 18. It's a PC Engine / TurboGrafx-16 emulator for HuCards, written from
+scratch in Rust. HuCards don't need a BIOS, so Kiwi doesn't use one.
 
-v1.0.0 came out on 2026-10-13. On the desktop (Windows, Linux, macOS x64 and arm64) you get it through the Fruit
-Basket launcher v1.4.0 and its site feed. It's also in the Fruit Basket apps (Android v0.6.0, TestFlight 0.8.0).
+v1.0.0 came out on 2026-10-13. On the desktop (Windows, Linux, macOS x64 and arm64), you get it through the
+Fruit Basket launcher v1.4.0 and its site feed. It's also in the Fruit Basket apps (Android v0.6.0, TestFlight
+0.8.0).
 
-`QUICKSTART.md` is how to start, and `CHANGELOG.md` is what changed. Compatibility is in `docs/COMPAT.md`, the
-sources Kiwi is written from are in `docs/SOURCES.md`, and building, testing and the project's rules are in
+`QUICKSTART.md` is how to start, and `CHANGELOG.md` is what changed. Compatibility is in `docs/COMPAT.md`. The
+sources Kiwi is written from are in `docs/SOURCES.md`. Building, testing and the project's rules are in
 `CONTRIBUTING.md`.
 
 ```
@@ -23,10 +25,10 @@ cargo run --release -p kiwi-frontend -- --headless --frames 60 --dump out.png <c
 ```
 
 MIT licensed (see `LICENSE`). The Fruit Basket and Kiwi names, marks and icons are not covered
-by the MIT License; see `NOTICE`.
+by the MIT License. See `NOTICE`.
 
 ## Credits
 
-Kiwi is written from Hudson Soft's HuC6280, HuC6270, HuC6260 and PSG manuals and from Charles
-MacDonald's *TurboGrafx-16 Hardware Notes* (http://cgfm2.emuviews.com/), among the sources listed
-in `docs/SOURCES.md`.
+Kiwi is written from Hudson Soft's HuC6280, HuC6270, HuC6260 and PSG manuals. It also uses Charles
+MacDonald's *TurboGrafx-16 Hardware Notes* (http://cgfm2.emuviews.com/). The full list of sources is in
+`docs/SOURCES.md`.
