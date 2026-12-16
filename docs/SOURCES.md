@@ -1,4 +1,4 @@
-# Clean-room record
+# Sources
 
 Kiwi is written from documentation and test-ROM sources only. It never copies emulator source,
 and it never uses a BIOS: HuCards need none. The CD-ROM² System Card BIOS is out of scope (CD-ROM²

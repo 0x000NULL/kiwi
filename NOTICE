@@ -23,5 +23,5 @@ Test data
 ---------
 The test ROMs in tests/roms/ are Kiwi's own (MIT; see docs/hello-pce-NOTICE.txt). Third-party
 test data (SingleStepTests/65x02) is downloaded by scripts/fetch-tests.* at a pinned version and
-is never committed; its source and licence are listed in docs/CLEAN-ROOM.md. Chris Covell's PC
+is never committed; its source and licence are listed in docs/SOURCES.md. Chris Covell's PC
 Engine test ROMs were run locally only and are neither committed nor downloaded by any script.

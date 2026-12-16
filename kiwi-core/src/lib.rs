@@ -1,5 +1,5 @@
 //! Kiwi's PC Engine / TurboGrafx-16 core: no dependencies by default (feature `savestate` adds
-//! serde). HuCards only: no BIOS, ever (docs/CLEAN-ROOM.md).
+//! serde). HuCards only: no BIOS, ever (docs/SOURCES.md).
 //!
 //! [`Pce`] is the machine: a HuC6280 ([`cpu`]) on the [`bus`], which holds the HuCard
 //! ([`card`]), the work RAM, the VDC ([`vdc`]), the VCE ([`vce`]), the PSG ([`psg`]), the timer,

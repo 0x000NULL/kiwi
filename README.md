@@ -15,7 +15,7 @@ v1.0.0 came out on 2026-10-13. On the desktop (Windows, Linux, macOS x64 and arm
 Basket launcher v1.4.0 and its site feed. It's also in the Fruit Basket apps (Android v0.6.0, TestFlight 0.8.0).
 
 `QUICKSTART.md` is how to start, and `CHANGELOG.md` is what changed. Compatibility is in `docs/COMPAT.md`, the
-sources Kiwi is written from are in `docs/CLEAN-ROOM.md`, and building, testing and the project's rules are in
+sources Kiwi is written from are in `docs/SOURCES.md`, and building, testing and the project's rules are in
 `CONTRIBUTING.md`.
 
 ```
@@ -29,4 +29,4 @@ by the MIT License; see `NOTICE`.
 
 Kiwi is written from Hudson Soft's HuC6280, HuC6270, HuC6260 and PSG manuals and from Charles
 MacDonald's *TurboGrafx-16 Hardware Notes* (http://cgfm2.emuviews.com/), among the sources listed
-in `docs/CLEAN-ROOM.md`.
+in `docs/SOURCES.md`.

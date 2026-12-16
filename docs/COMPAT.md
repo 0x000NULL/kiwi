@@ -282,7 +282,7 @@ On the Windows development PC (2026-10-12, 7cf0808), all six pass too:
 
 | ROM | Licence | Used |
 |---|---|---|
-| Chris Covell: CPU Timing Test 1.0, Pad Test, Screen Dimension Test (chrismcovell.com/data/, the author's host; sha256 in CLEAN-ROOM) | none stated | locally only (M7: never committed, not fetched in CI); results below |
+| Chris Covell: CPU Timing Test 1.0, Pad Test, Screen Dimension Test (chrismcovell.com/data/, the author's host; sha256 in SOURCES) | none stated | locally only (M7: never committed, not fetched in CI); results below |
 
 ### Chris Covell's tests (M7, run locally)
 

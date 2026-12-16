@@ -4,11 +4,11 @@ Kiwi is a from-scratch PC Engine / TurboGrafx-16 emulator in Rust for HuCards, F
 No. 18. The other fruits share its layout. Pear and Fig were the templates for the workspace, the
 test harness, CI, the docs, releases and the FFI, and Crabapple supplied the 6502 that became the
 HuC6280. CD-ROM² and SuperGrafx come after v1.0. `docs/COMPAT.md` lists every test and title with
-its result, and `docs/CLEAN-ROOM.md` records the sources, crates, tools and exposures.
+its result, and `docs/SOURCES.md` records the sources, crates, tools and exposures.
 
 ## Ground rules
 
-- Kiwi is clean-room. It's written from Hudson's HuC6280/HuC6270/HuC6260/PSG manuals,
+- Kiwi is written from Hudson's HuC6280/HuC6270/HuC6260/PSG manuals,
   pcetech.txt, the archived pcedev / Magic Kit / HuC docs, the WDC 65C02 datasheet, test-ROM
   sources and the 65C02 SingleStepTests only. The source of Mednafen, Geargrafx, ares, MAME's
   pce, Magic Engine, Ootake, HuExpress/Hu-Go!, BizHawk or any other PC Engine emulator (FPGA

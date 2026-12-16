@@ -138,7 +138,7 @@ impl Cpu {
 
     /// ADC. In decimal mode (one more cycle, SS-17) the result is the 65C02's BCD sum (the
     /// adjustment as the WDC datasheet's decimal mode defines it for valid digits, and the
-    /// 65C02's for invalid ones, see docs/CLEAN-ROOM.md) with N and Z from it; Hudson's manual
+    /// 65C02's for invalid ones, see docs/SOURCES.md) with N and Z from it; Hudson's manual
     /// says V is unaffected.
     fn adc(&mut self, acc: u8, m: u8) -> u8 {
         let c = (self.p & C) as u16;
